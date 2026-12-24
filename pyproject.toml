@@ -1,0 +1,38 @@
+[project]
+name = "attackfold"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "celery[redis]==5.7.0",
+    "fastapi==0.168.4",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "redis",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = ["httpx==0.29.0", "mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = [".", "api"]
+testpaths = ["api/tests", "workers/tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+src = [".", "api"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "api"
+explicit_package_bases = true
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["celery.*", "kombu.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

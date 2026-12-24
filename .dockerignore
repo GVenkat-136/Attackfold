@@ -1,0 +1,10 @@
+.env
+.env.*
+.git
+**/node_modules
+**/.venv
+**/.env
+**/.env.*
+.claude
+.agents
+.continue

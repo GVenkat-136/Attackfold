@@ -1,0 +1,30 @@
+@font-face {
+  font-family: "Google Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("../../assets/fonts/google-sans-500-latin.woff2") format("woff2");
+}
+
+/* Unlayered, so these brand values win over the Astryx theme layers. */
+.google-button {
+  height: 40px;
+  padding-inline: 12px;
+  gap: 10px;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: #1f1f1f;
+  font-family: "Google Sans", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .google-button {
+    border-color: #8e918f;
+    background-color: #131314;
+    color: #e3e3e3;
+  }
+}

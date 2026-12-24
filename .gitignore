@@ -1,0 +1,49 @@
+# Secrets
+.env
+.env.*
+/secrets/
+*.pem
+*.key
+
+# Keep the repository to code: agent setup, skills and documents stay local.
+# /agents/ is product code and is not listed here.
+/.claude/
+/.agents/
+/.continue/
+/skills-lock.json
+/docs/
+CLAUDE.md
+AGENTS.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+celerybeat-schedule*
+
+# Node
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Logs, local data, scan output
+*.log
+logs/
+/data/
+/scan-output/
+*.sqlite3
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
