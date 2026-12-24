@@ -15,6 +15,18 @@ class Role(enum.StrEnum):
     AUDITOR = "auditor"
 
 
+def role_column_type() -> Enum:
+    """A role stored as text, limited by a check constraint."""
+    return Enum(
+        Role,
+        native_enum=False,
+        length=16,
+        create_constraint=True,
+        name="role",
+        values_callable=lambda roles: [role.value for role in roles],
+    )
+
+
 class Plan(Base):
     __tablename__ = "plans"
 
@@ -38,14 +50,5 @@ class HubMember(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), index=True
     )
-    role: Mapped[Role] = mapped_column(
-        Enum(
-            Role,
-            native_enum=False,
-            length=16,
-            create_constraint=True,
-            name="role",
-            values_callable=lambda roles: [role.value for role in roles],
-        )
-    )
+    role: Mapped[Role] = mapped_column(role_column_type())
     is_billing_owner: Mapped[bool] = mapped_column(default=False)

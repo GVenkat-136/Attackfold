@@ -2,8 +2,8 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { useEffect, useState } from "react";
 
 import { loadSession, type Session } from "../features/auth/session";
-import { SignedInPage } from "./hub/SignedInPage";
 import { LandingPage } from "./landing/LandingPage";
+import { SignedInRoutes } from "./SignedInRoutes";
 
 /** A signed-in person skips the landing page. */
 export function HomeRoute() {
@@ -22,6 +22,6 @@ export function HomeRoute() {
       </main>
     );
   }
-  if (session.status === "signedIn") return <SignedInPage me={session.me} />;
+  if (session.status === "signedIn") return <SignedInRoutes initial={session.me} />;
   return <LandingPage isServiceDown={session.status === "unreachable"} />;
 }

@@ -1,14 +1,13 @@
-from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, Hub, HubMember, Identity, Plan, Role, User
+from app.models import AuditLog, Identity, User
+from app.services.hubs import add_hub
 
 PROVIDER = "google"
-TRIAL_LENGTH = timedelta(days=14)
 
 
 class EmailInUse(Exception):
@@ -54,22 +53,7 @@ def _create_account(
     db.flush()
     db.add(Identity(user_id=user.id, provider=PROVIDER, provider_user_id=subject))
 
-    plan = db.scalars(select(Plan).where(Plan.name == "pro")).one()
-    hub = Hub(
-        name=f"{name[:190]}'s Hub",
-        plan_id=plan.id,
-        trial_ends_at=datetime.now(UTC) + TRIAL_LENGTH,
-    )
-    db.add(hub)
-    db.flush()
-    db.add(HubMember(hub_id=hub.id, user_id=user.id, role=Role.OWNER, is_billing_owner=True))
-    for action, target_type, target_id in (
-        ("hub.created", "hub", hub.id),
-        ("hub.role_granted.owner", "user", user.id),
-    ):
-        db.add(
-            AuditLog(actor_id=user.id, action=action, target_type=target_type, target_id=target_id)
-        )
+    add_hub(db, user.id, f"{name[:90]}'s Hub")
     db.commit()
     return user
 

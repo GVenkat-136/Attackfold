@@ -13,8 +13,25 @@ sys.path.insert(0, str(ROOT / "api"))
 from pydantic import BaseModel
 
 from app.schemas.auth import MeResponse
+from app.schemas.common import NameRequest
+from app.schemas.hubs import HubDetail, PersonSummary
+from app.schemas.scopes import (
+    ScopeDetail,
+    ScopeMemberRequest,
+    ScopeMemberSummary,
+    ScopeSummary,
+)
 
-MODELS: list[type[BaseModel]] = [MeResponse]
+MODELS: list[type[BaseModel]] = [
+    MeResponse,
+    NameRequest,
+    HubDetail,
+    PersonSummary,
+    ScopeSummary,
+    ScopeDetail,
+    ScopeMemberSummary,
+    ScopeMemberRequest,
+]
 OUTPUT = ROOT / "web" / "src" / "types" / "api.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean"}
 
