@@ -9,18 +9,15 @@ import { useNavigate, useParams } from "react-router";
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
 import { NameForm } from "../../features/shell/NameForm";
+import { PageHeader } from "../../features/shell/PageHeader";
+import { planText } from "../../features/shell/planText";
 import { ROLE_NAMES } from "../../features/shell/roles";
 import { LoadError, Loading } from "../../features/shell/States";
+import { useWorkspace } from "../../features/shell/workspace";
 import type { HubDetail, ScopeDetail, ScopeSummary } from "../../types/api";
 
-function planText(hub: HubDetail): string {
-  const plan = hub.plan === "pro" ? "Pro" : "Free";
-  if (!hub.trial_ends_at) return `${plan} plan`;
-  const ends = new Date(hub.trial_ends_at).toLocaleDateString("en-US", { dateStyle: "medium" });
-  return `${plan} trial, ends ${ends}`;
-}
-
-export function HubPage({ onHubsChanged }: { onHubsChanged: () => Promise<void> }) {
+export function HubPage() {
+  const { refresh } = useWorkspace();
   const hubId = encodeURIComponent(useParams().hubId ?? "");
   const navigate = useNavigate();
   const hub = useResource<HubDetail>(`/api/v1/hubs/${hubId}`);
@@ -36,7 +33,7 @@ export function HubPage({ onHubsChanged }: { onHubsChanged: () => Promise<void> 
   async function rename(name: string) {
     const result = await request(`/api/v1/hubs/${hubId}`, "PATCH", { name });
     if (!result.ok) return result.message;
-    await Promise.all([hub.reload(), onHubsChanged()]);
+    await Promise.all([hub.reload(), refresh()]);
     setForm(null);
     return null;
   }
@@ -52,17 +49,17 @@ export function HubPage({ onHubsChanged }: { onHubsChanged: () => Promise<void> 
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Heading level={1}>{detail.name}</Heading>
-        <Text color="secondary">
-          {ROLE_NAMES[detail.role]}. {planText(detail)}.
-        </Text>
-        {detail.can_rename && form !== "rename" && (
-          <div>
-            <Button label="Rename Hub" size="sm" onClick={() => setForm("rename")} />
-          </div>
-        )}
-      </div>
+      <PageHeader
+        title={detail.name}
+        meta={
+          <Text color="secondary">
+            {ROLE_NAMES[detail.role]}. {planText(detail.plan, detail.trial_ends_at)}.
+          </Text>
+        }
+        actions={
+          detail.can_rename && form !== "rename" && <Button label="Rename Hub" size="sm" onClick={() => setForm("rename")} />
+        }
+      />
       {form === "rename" && (
         <NameForm label="Hub Name" action="Save Name" initialName={detail.name} onSave={rename} onCancel={() => setForm(null)} />
       )}

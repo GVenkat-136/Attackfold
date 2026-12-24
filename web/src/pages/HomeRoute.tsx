@@ -1,11 +1,15 @@
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 
 import { loadSession, type Session } from "../features/auth/session";
 import { LandingPage } from "./landing/LandingPage";
-import { SignedInRoutes } from "./SignedInRoutes";
 
 /** A signed-in person skips the landing page. */
+// Loaded after sign-in, so the public landing page does not carry the whole app.
+const SignedInRoutes = lazy(() =>
+  import("./SignedInRoutes").then((module) => ({ default: module.SignedInRoutes })),
+);
+
 export function HomeRoute() {
   const [session, setSession] = useState<Session | null>(null);
 
@@ -22,6 +26,10 @@ export function HomeRoute() {
       </main>
     );
   }
-  if (session.status === "signedIn") return <SignedInRoutes initial={session.me} />;
+  if (session.status === "signedIn") return (
+      <Suspense fallback={<div aria-busy="true" />}>
+        <SignedInRoutes initial={session.me} />
+      </Suspense>
+    );
   return <LandingPage isServiceDown={session.status === "unreachable"} />;
 }

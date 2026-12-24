@@ -1,14 +1,19 @@
 import { LinkProvider } from "@astryxdesign/core/Link";
-import { useState, type ComponentProps } from "react";
-import { BrowserRouter, Link as RouterLink, Navigate, Route, Routes, useMatch } from "react-router";
+import type { ComponentProps } from "react";
+import { BrowserRouter, Link as RouterLink, Navigate, Route, Routes } from "react-router";
 
-import { loadSession } from "../features/auth/session";
-import { AppShell } from "../features/shell/AppShell";
-import { LoadError } from "../features/shell/States";
+import { AppLayout } from "../features/shell/AppLayout";
+import { useWorkspace } from "../features/shell/workspace";
 import type { MeResponse } from "../types/api";
+import { ProfilePage } from "./account/ProfilePage";
 import { AssetPage } from "./asset/AssetPage";
+import { FeaturePage } from "./hub/FeaturePage";
+import { FEATURES, type FeatureName } from "./hub/features";
 import { HubPage } from "./hub/HubPage";
+import { MembersPage } from "./hub/MembersPage";
 import { NewHubPage } from "./hub/NewHubPage";
+import { PlanPage } from "./hub/PlanPage";
+import { NotFoundPage } from "./NotFoundPage";
 import { ScopeMembersPage } from "./scope/ScopeMembersPage";
 import { ScopePage } from "./scope/ScopePage";
 
@@ -17,43 +22,33 @@ function AppLink({ href = "", ...props }: ComponentProps<"a">) {
   return <RouterLink to={href} {...props} />;
 }
 
+function Home() {
+  const { hub } = useWorkspace();
+  return <Navigate to={hub ? `/hubs/${hub.id}` : "/hubs/new"} replace />;
+}
+
 export function SignedInRoutes({ initial }: { initial: MeResponse }) {
   return (
     <BrowserRouter>
       <LinkProvider component={AppLink}>
-        <Screens initial={initial} />
+        <Routes>
+          <Route element={<AppLayout initial={initial} />}>
+            <Route index element={<Home />} />
+            <Route path="hubs/new" element={<NewHubPage />} />
+            <Route path="hubs/:hubId" element={<HubPage />} />
+            <Route path="hubs/:hubId/members" element={<MembersPage />} />
+            <Route path="hubs/:hubId/plan" element={<PlanPage />} />
+            {(Object.keys(FEATURES) as FeatureName[]).map((name) => (
+              <Route key={name} path={`hubs/:hubId/${name}`} element={<FeaturePage name={name} />} />
+            ))}
+            <Route path="scopes/:scopeId" element={<ScopePage />} />
+            <Route path="scopes/:scopeId/members" element={<ScopeMembersPage />} />
+            <Route path="assets/:assetId" element={<AssetPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
       </LinkProvider>
     </BrowserRouter>
-  );
-}
-
-function Screens({ initial }: { initial: MeResponse }) {
-  const [me, setMe] = useState(initial);
-  const [scopeHubId, setScopeHubId] = useState<string | null>(null);
-  const hubMatch = useMatch("/hubs/:hubId");
-  const hubId = hubMatch ? (hubMatch.params.hubId ?? null) : scopeHubId;
-
-  async function refresh() {
-    const session = await loadSession();
-    if (session.status === "signedIn") setMe(session.me);
-  }
-
-  const home = me.hubs[0] ? `/hubs/${me.hubs[0].id}` : "/hubs/new";
-
-  return (
-    <AppShell me={me} hubId={hubId}>
-      <Routes>
-        <Route path="/" element={<Navigate to={home} replace />} />
-        <Route path="/hubs/new" element={<NewHubPage onHubsChanged={refresh} />} />
-        <Route path="/hubs/:hubId" element={<HubPage key={hubId} onHubsChanged={refresh} />} />
-        <Route path="/scopes/:scopeId" element={<ScopePage onHubKnown={setScopeHubId} />} />
-        <Route path="/scopes/:scopeId/members" element={<ScopeMembersPage onHubKnown={setScopeHubId} />} />
-        <Route path="/assets/:assetId" element={<AssetPage onHubKnown={setScopeHubId} />} />
-        <Route
-          path="*"
-          element={<LoadError status={404} message="We could not find that page." onRetry={() => {}} />}
-        />
-      </Routes>
-    </AppShell>
   );
 }

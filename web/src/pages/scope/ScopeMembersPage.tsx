@@ -2,28 +2,25 @@ import { Avatar } from "@astryxdesign/core/Avatar";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams } from "react-router";
 
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
+import { PageHeader } from "../../features/shell/PageHeader";
 import { ROLE_NAMES } from "../../features/shell/roles";
 import { LoadError, Loading } from "../../features/shell/States";
+import { useShowHub } from "../../features/shell/workspace";
 import type { PersonSummary, Role, ScopeDetail, ScopeMemberSummary } from "../../types/api";
 
 const ROLE_OPTIONS = Object.entries(ROLE_NAMES).map(([value, label]) => ({ value, label }));
 
-export function ScopeMembersPage({ onHubKnown }: { onHubKnown: (hubId: string) => void }) {
+export function ScopeMembersPage() {
   const scopeId = encodeURIComponent(useParams().scopeId ?? "");
   const scope = useResource<ScopeDetail>(`/api/v1/scopes/${scopeId}`);
-
-  const hubId = scope.result?.ok ? scope.result.data.hub_id : null;
-  useEffect(() => {
-    if (hubId) onHubKnown(hubId);
-  }, [hubId, onHubKnown]);
+  useShowHub(scope.result?.ok ? scope.result.data.hub_id : null);
 
   if (!scope.result) return <Loading />;
   if (!scope.result.ok) return <LoadError {...scope.result} onRetry={() => void scope.reload()} />;
@@ -58,12 +55,14 @@ function Members({ scope }: { scope: ScopeDetail }) {
 
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <div>
-          <Link href={`/scopes/${scope.id}`}>{scope.name}</Link>
-        </div>
-        <Heading level={1}>Scope Members</Heading>
-      </div>
+      <PageHeader
+        title="Scope Members"
+        crumbs={[
+          { label: scope.hub_name, href: `/hubs/${scope.hub_id}` },
+          { label: scope.name, href: `/scopes/${scope.id}` },
+          { label: "Members" },
+        ]}
+      />
       {error && <Banner status="error" role="alert" title={error} />}
       <ul className="flex flex-col">
         {list.map((member) => (
