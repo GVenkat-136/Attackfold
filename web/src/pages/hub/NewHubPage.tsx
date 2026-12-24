@@ -20,7 +20,7 @@ export function NewHubPage() {
 
   return (
     <>
-      <PageHeader title="Create a Hub" />
+      <PageHeader title="Create a Hub" crumbs={[{ label: "Create a Hub" }]} />
       <NameForm label="Hub Name" action="Create Hub" onSave={create} onCancel={() => void navigate("/")} />
     </>
   );

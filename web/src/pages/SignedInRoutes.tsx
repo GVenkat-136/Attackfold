@@ -5,7 +5,10 @@ import { BrowserRouter, Link as RouterLink, Navigate, Route, Routes } from "reac
 import { AppLayout } from "../features/shell/AppLayout";
 import { useWorkspace } from "../features/shell/workspace";
 import type { MeResponse } from "../types/api";
+import { HelpPage } from "./account/HelpPage";
+import { PreferencesPage } from "./account/PreferencesPage";
 import { ProfilePage } from "./account/ProfilePage";
+import { SettingsPage } from "./account/SettingsPage";
 import { AssetPage } from "./asset/AssetPage";
 import { FeaturePage } from "./hub/FeaturePage";
 import { FEATURES, type FeatureName } from "./hub/features";
@@ -45,6 +48,9 @@ export function SignedInRoutes({ initial }: { initial: MeResponse }) {
             <Route path="scopes/:scopeId/members" element={<ScopeMembersPage />} />
             <Route path="assets/:assetId" element={<AssetPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="preferences" element={<PreferencesPage />} />
+            <Route path="help" element={<HelpPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>

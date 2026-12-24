@@ -11,7 +11,7 @@ import { NameForm } from "../../features/shell/NameForm";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { ROLE_NAMES } from "../../features/shell/roles";
 import { LoadError, Loading } from "../../features/shell/States";
-import { useShowHub } from "../../features/shell/workspace";
+import { useShowHub, useWorkspace } from "../../features/shell/workspace";
 import type { ScopeDetail } from "../../types/api";
 
 export function ScopePage() {
@@ -19,6 +19,7 @@ export function ScopePage() {
   const scope = useResource<ScopeDetail>(`/api/v1/scopes/${scopeId}`);
   const [isRenaming, setRenaming] = useState(false);
 
+  const { reloadScopes } = useWorkspace();
   useShowHub(scope.result?.ok ? scope.result.data.hub_id : null);
 
   if (!scope.result) return <Loading />;
@@ -28,7 +29,7 @@ export function ScopePage() {
   async function rename(name: string) {
     const result = await request(`/api/v1/scopes/${scopeId}`, "PATCH", { name });
     if (!result.ok) return result.message;
-    await scope.reload();
+    await Promise.all([scope.reload(), reloadScopes()]);
     setRenaming(false);
     return null;
   }

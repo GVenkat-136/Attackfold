@@ -22,3 +22,19 @@
     transform: translateY(4px);
   }
 }
+
+/*
+ * One restrained accent. Red, orange, yellow and green are kept for severity and
+ * status, so the accent is a deep indigo.
+ */
+[data-astryx-theme="neutral"] {
+  --color-accent: light-dark(#3730a3, #a5b4fc);
+  --color-text-accent: light-dark(#3730a3, #a5b4fc);
+  --color-icon-accent: light-dark(#3730a3, #a5b4fc);
+}
+
+/* A thin marker on the current page, in addition to the shaded row. */
+.astryx-side-nav-item[aria-current="page"],
+.astryx-side-nav-item:has(> [aria-current="page"]) {
+  box-shadow: inset 2px 0 0 var(--color-accent);
+}

@@ -13,6 +13,7 @@ import { PageHeader } from "../../features/shell/PageHeader";
 import { planText } from "../../features/shell/planText";
 import { ROLE_NAMES } from "../../features/shell/roles";
 import { LoadError, Loading } from "../../features/shell/States";
+import { useOpenRequest } from "../../features/shell/useOpenRequest";
 import { useWorkspace } from "../../features/shell/workspace";
 import type { HubDetail, ScopeDetail, ScopeSummary } from "../../types/api";
 
@@ -23,6 +24,7 @@ export function HubPage() {
   const hub = useResource<HubDetail>(`/api/v1/hubs/${hubId}`);
   const scopes = useResource<ScopeSummary[]>(`/api/v1/hubs/${hubId}/scopes`);
   const [form, setForm] = useState<"rename" | "scope" | null>(null);
+  useOpenRequest("scope", () => setForm("scope"));
 
   if (!hub.result || !scopes.result) return <Loading />;
   if (!hub.result.ok) return <LoadError {...hub.result} onRetry={() => void hub.reload()} />;
@@ -51,6 +53,7 @@ export function HubPage() {
     <>
       <PageHeader
         title={detail.name}
+        crumbs={[{ label: detail.name }]}
         meta={
           <Text color="secondary">
             {ROLE_NAMES[detail.role]}. {planText(detail.plan, detail.trial_ends_at)}.
@@ -86,7 +89,7 @@ export function HubPage() {
         )}
         <ul className="flex flex-col">
           {list.map((scope) => (
-            <li key={scope.id} className="flex flex-wrap justify-between gap-2 border-t border-border py-3">
+            <li key={scope.id} className="flex flex-wrap justify-between gap-2 border-t border-border px-2 py-3 transition-colors hover:bg-accent-muted">
               <Link href={`/scopes/${scope.id}`}>{scope.name}</Link>
               <Text color="secondary">{ROLE_NAMES[scope.role]}</Text>
             </li>

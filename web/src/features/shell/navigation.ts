@@ -2,7 +2,9 @@ import type { Role } from "../../types/api";
 
 export type IconName =
   | "overview" | "members" | "plan" | "integrations" | "sweeps"
-  | "findings" | "fixes" | "assistant" | "profile";
+  | "findings" | "fixes" | "assistant" | "profile"
+  | "scopes" | "search" | "bell"
+  | "settings" | "preferences" | "help" | "plus" | "chevrons";
 
 export type NavEntry = {
   /** The part of the address after the Hub, or the whole address for account pages. */
@@ -28,6 +30,14 @@ export const IN_PROGRESS: NavEntry[] = [
   { path: "integrations", label: "Integrations", icon: "integrations", ownerOnly: true },
 ];
 
+/** Reached from the account menu at the bottom of the sidebar. */
+export const ACCOUNT: { path: string; label: string; icon: IconName }[] = [
+  { path: "/profile", label: "Profile", icon: "profile" },
+  { path: "/settings", label: "Settings", icon: "settings" },
+  { path: "/preferences", label: "Preferences", icon: "preferences" },
+  { path: "/help", label: "Help & Support", icon: "help" },
+];
+
 export function visibleTo(entries: NavEntry[], role: Role | undefined): NavEntry[] {
   return entries.filter((entry) => !entry.ownerOnly || role === "owner");
 }
@@ -36,10 +46,36 @@ export function hubHref(hubId: string, path: string): string {
   return path ? `/hubs/${hubId}/${path}` : `/hubs/${hubId}`;
 }
 
-/** Scope and Asset pages belong to the Overview, so it stays highlighted on them. */
 export function isActive(pathname: string, hubId: string, path: string): boolean {
-  if (path) return pathname === hubHref(hubId, path);
-  return pathname === hubHref(hubId, "") || /^\/(scopes|assets)\//.test(pathname);
+  return pathname === hubHref(hubId, path);
+}
+
+export type Crumb = { label: string; href?: string };
+
+/** The Scope a page belongs to, from its address or from its breadcrumbs. */
+export function activeScopeId(pathname: string, crumbs: Crumb[]): string | null {
+  const addresses = [pathname, ...crumbs.map((crumb) => crumb.href ?? "")];
+  for (const address of addresses) {
+    const id = /^\/scopes\/([^/]+)/.exec(address)?.[1];
+    if (id) return id;
+  }
+  return null;
+}
+
+/** Shown while a page loads or fails, before it can name itself. */
+export function defaultCrumbs(pathname: string, hub?: { id: string; name: string }): Crumb[] {
+  const account = ACCOUNT.find((item) => item.path === pathname);
+  if (account) return [{ label: "Account" }, { label: account.label }];
+  if (pathname === "/hubs/new") return [{ label: "Create a Hub" }];
+  if (!hub) return [];
+  const home = { label: hub.name, href: hubHref(hub.id, "") };
+  const entry = [...WORKSPACE, ...IN_PROGRESS].find(
+    (item) => item.path && pathname === hubHref(hub.id, item.path),
+  );
+  if (entry) return [home, { label: entry.label }];
+  if (pathname.startsWith("/scopes/")) return [home, { label: "Scope" }];
+  if (pathname.startsWith("/assets/")) return [home, { label: "Asset" }];
+  return [{ label: hub.name }];
 }
 
 export function hubIdFrom(pathname: string): string | null {

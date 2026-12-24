@@ -1,12 +1,14 @@
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 
-import type { MeResponse } from "../../types/api";
+import type { MeResponse, ScopeSummary } from "../../types/api";
+import { useResource } from "../api/useResource";
 import { loadSession, signOut, type SignOutResult } from "../auth/session";
-import { hubIdFrom } from "./navigation";
+import { defaultCrumbs, hubIdFrom, type Crumb } from "./navigation";
 import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
 import { WorkspaceContext } from "./workspace";
 
 /** The frame every signed-in page shares. Pages render in the outlet. */
@@ -34,6 +36,21 @@ export function AppLayout({ initial }: { initial: MeResponse }) {
     if (session.status === "signedIn") setMe(session.me);
   }, []);
 
+  const scopeList = useResource<ScopeSummary[]>(hub ? `/api/v1/hubs/${hub.id}/scopes` : null);
+  const reloadScopes = scopeList.reload;
+  const scopes = useMemo(() => (scopeList.result?.ok ? scopeList.result.data : []), [scopeList.result]);
+  // A Scope may have been created or removed on the page just left.
+  useEffect(() => {
+    void reloadScopes();
+  }, [pathname, reloadScopes]);
+
+  const [named, setNamed] = useState<{ pathname: string; crumbs: Crumb[] } | null>(null);
+  const setCrumbs = useCallback(
+    (path: string, crumbs: Crumb[]) => setNamed({ pathname: path, crumbs }),
+    [],
+  );
+  const crumbs = named?.pathname === pathname ? named.crumbs : defaultCrumbs(pathname, hub);
+
   async function leave(path: string) {
     setProblem(null);
     const result = await signOut(path);
@@ -42,9 +59,29 @@ export function AppLayout({ initial }: { initial: MeResponse }) {
   }
 
   return (
-    <WorkspaceContext.Provider value={{ me, hub, refresh, showHub: setShownHubId, leave }}>
-      <AppShell sideNav={<Sidebar />} variant="section" contentPadding={0}>
-        <div ref={page} className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-8 sm:py-8">
+    <WorkspaceContext.Provider
+      value={{
+        me,
+        hub,
+        refresh,
+        showHub: setShownHubId,
+        leave,
+        scopes,
+        reloadScopes,
+        crumbs,
+        setCrumbs,
+      }}
+    >
+      <AppShell
+        sideNav={<Sidebar />}
+        // The toggle lives in our own header, so phones get one bar, not two.
+        mobileNav={{ hasToggle: false }}
+        variant="section"
+        contentPadding={0}
+      >
+        <div ref={page}>
+          <TopBar />
+          <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-8">
           {problem === "failed" && (
             <Banner status="error" role="alert" title="Sign-out did not finish" description="Try again." />
           )}
@@ -59,6 +96,7 @@ export function AppLayout({ initial }: { initial: MeResponse }) {
           {/* The key restarts the fade, and clears page state between addresses. */}
           <div key={pathname} className="page-enter flex flex-col gap-8">
             <Outlet />
+          </div>
           </div>
         </div>
       </AppShell>

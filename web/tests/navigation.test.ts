@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  activeScopeId,
+  defaultCrumbs,
   hubHref,
   hubIdFrom,
   IN_PROGRESS,
@@ -25,8 +27,8 @@ test("one menu item is highlighted for each address", () => {
     [...WORKSPACE, ...IN_PROGRESS].filter((entry) => isActive(pathname, "h1", entry.path)).map((e) => e.label);
   assert.deepEqual(active(hubHref("h1", "")), ["Overview"]);
   assert.deepEqual(active("/hubs/h1/findings"), ["Findings"]);
-  assert.deepEqual(active("/scopes/s1/members"), ["Overview"]);
-  assert.deepEqual(active("/assets/a1"), ["Overview"]);
+  // Scope and Asset pages highlight their Scope in the nested list instead.
+  assert.deepEqual(active("/scopes/s1/members"), []);
   assert.deepEqual(active("/profile"), []);
 });
 
@@ -34,4 +36,19 @@ test("the Hub is read from its address", () => {
   assert.equal(hubIdFrom("/hubs/h1/plan"), "h1");
   assert.equal(hubIdFrom("/hubs/new"), null);
   assert.equal(hubIdFrom("/scopes/s1"), null);
+});
+
+test("the Scope is found from the address or the breadcrumbs", () => {
+  assert.equal(activeScopeId("/scopes/s1/members", []), "s1");
+  assert.equal(activeScopeId("/assets/a1", [{ label: "Shop", href: "/scopes/s2" }]), "s2");
+  assert.equal(activeScopeId("/profile", []), null);
+});
+
+test("a page has breadcrumbs before it has loaded", () => {
+  const hub = { id: "h1", name: "Acme" };
+  const labels = (path: string) => defaultCrumbs(path, hub).map((crumb) => crumb.label);
+  assert.deepEqual(labels("/hubs/h1"), ["Acme"]);
+  assert.deepEqual(labels("/hubs/h1/plan"), ["Acme", "Plan and Usage"]);
+  assert.deepEqual(labels("/assets/a1"), ["Acme", "Asset"]);
+  assert.deepEqual(labels("/profile"), ["Account", "Profile"]);
 });

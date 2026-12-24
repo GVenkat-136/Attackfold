@@ -1,21 +1,19 @@
 import { Avatar } from "@astryxdesign/core/Avatar";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 
-import { LOGOUT_ALL_PATH, LOGOUT_PATH } from "../../features/auth/authPaths";
-import { InProgressNotice } from "../../features/shell/InProgress";
 import { PageHeader } from "../../features/shell/PageHeader";
+import { ROLE_NAMES } from "../../features/shell/roles";
+import { Section } from "../../features/shell/Section";
 import { useWorkspace } from "../../features/shell/workspace";
 
 export function ProfilePage() {
-  const { me, leave } = useWorkspace();
+  const { me } = useWorkspace();
   return (
     <>
-      <PageHeader title="Profile" />
-      <Card>
-        <div className="flex flex-wrap items-center gap-4">
+      <PageHeader title="Profile" crumbs={[{ label: "Account" }, { label: "Profile" }]} />
+      <Section title="Details" description="These come from the account you signed in with.">
+        <div className="flex min-w-0 items-center gap-4">
           <Avatar src={me.user.avatar_url ?? undefined} name={me.user.name} size={64} />
           <div className="flex min-w-0 flex-col gap-1">
             <Text weight="bold">{me.user.name}</Text>
@@ -24,23 +22,17 @@ export function ProfilePage() {
             </Text>
           </div>
         </div>
-      </Card>
-      <section aria-labelledby="sessions-heading" className="flex flex-col gap-3">
-        <Heading level={2} id="sessions-heading">
-          Sessions
-        </Heading>
-        <Text as="p" color="secondary">
-          Sign Out Everywhere ends your sessions on every device.
-        </Text>
-        <div className="flex flex-wrap gap-3">
-          <Button label="Sign Out" onClick={() => void leave(LOGOUT_PATH)} />
-          <Button label="Sign Out Everywhere" variant="destructive" onClick={() => void leave(LOGOUT_ALL_PATH)} />
-        </div>
-      </section>
-      <InProgressNotice
-        summary="You cannot link more accounts or add an email address yet."
-        planned={["Link GitHub, GitLab, Bitbucket and Azure DevOps", "Add a work email address"]}
-      />
+      </Section>
+      <Section title="Your Hubs" description="Each Hub you belong to, and your role there.">
+        <ul className="flex w-full flex-col">
+          {me.hubs.map((hub) => (
+            <li key={hub.id} className="flex justify-between gap-3 border-b border-border py-2 last:border-b-0">
+              <Link href={`/hubs/${hub.id}`}>{hub.name}</Link>
+              <Text color="secondary">{ROLE_NAMES[hub.role]}</Text>
+            </li>
+          ))}
+        </ul>
+      </Section>
     </>
   );
 }

@@ -10,6 +10,7 @@ import type { AssetCreate, AssetDetail, AssetSummary } from "../../types/api";
 import { request } from "../api/client";
 import { useResource } from "../api/useResource";
 import { LoadError, Loading } from "../shell/States";
+import { useOpenRequest } from "../shell/useOpenRequest";
 import { AssetForm } from "./AssetForm";
 import { KIND_NAMES, PROOF_NAMES } from "./assetOptions";
 
@@ -18,6 +19,7 @@ export function AssetList({ scopeId, canManage }: { scopeId: string; canManage: 
   const assets = useResource<AssetSummary[]>(path);
   const navigate = useNavigate();
   const [isAdding, setAdding] = useState(false);
+  useOpenRequest("asset", () => setAdding(canManage));
 
   if (!assets.result) return <Loading />;
   if (!assets.result.ok) return <LoadError {...assets.result} onRetry={() => void assets.reload()} />;
@@ -54,7 +56,7 @@ export function AssetList({ scopeId, canManage }: { scopeId: string; canManage: 
       )}
       <ul className="flex flex-col">
         {list.map((asset) => (
-          <li key={asset.id} className="flex flex-col gap-1 border-t border-border py-3">
+          <li key={asset.id} className="flex flex-col gap-1 border-t border-border px-2 py-3 transition-colors hover:bg-accent-muted">
             <div className="flex flex-wrap justify-between gap-2">
               <Link href={`/assets/${asset.id}`}>{asset.name}</Link>
               <Text color="secondary">
