@@ -7,6 +7,7 @@ import { useParams } from "react-router";
 
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
+import { AssetList } from "../../features/assets/AssetList";
 import { NameForm } from "../../features/shell/NameForm";
 import { ROLE_NAMES } from "../../features/shell/roles";
 import { LoadError, Loading } from "../../features/shell/States";
@@ -52,6 +53,7 @@ export function ScopePage({ onHubKnown }: { onHubKnown: (hubId: string) => void 
       {isRenaming && (
         <NameForm label="Scope Name" action="Save Name" initialName={detail.name} onSave={rename} onCancel={() => setRenaming(false)} />
       )}
+      <AssetList scopeId={detail.id} canManage={detail.can_manage_assets} />
     </>
   );
 }

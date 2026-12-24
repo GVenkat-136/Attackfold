@@ -1,0 +1,97 @@
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { CheckboxList, CheckboxListItem } from "@astryxdesign/core/CheckboxList";
+import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { useState, type FormEvent } from "react";
+
+import type { AssetCreate, AssetKind, ScanType } from "../../types/api";
+import {
+  KIND_NAMES,
+  KIND_SCANS,
+  PLATFORM_OPTIONS,
+  SCAN_NAMES,
+  TARGET_LABELS,
+} from "./assetOptions";
+
+type Props = {
+  initial?: AssetCreate;
+  action: string;
+  /** Returns an error sentence, or null when saved. */
+  onSave: (asset: AssetCreate) => Promise<string | null>;
+  onCancel: () => void;
+};
+
+const EMPTY: AssetCreate = {
+  name: "",
+  kind: "repository",
+  target: "",
+  platform: null,
+  scan_types: KIND_SCANS.repository,
+};
+
+export function AssetForm({ initial, action, onSave, onCancel }: Props) {
+  const [asset, setAsset] = useState<AssetCreate>(initial ?? EMPTY);
+  const [isSaving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const platforms = PLATFORM_OPTIONS[asset.kind];
+  const set = (changes: Partial<AssetCreate>) => setAsset((current) => ({ ...current, ...changes }));
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!asset.name.trim() || !asset.target.trim()) return setError("Fill in every field.");
+    if (platforms && !asset.platform) return setError("Choose a platform or provider.");
+    if (asset.scan_types.length === 0) return setError("Choose at least one scan type.");
+    setSaving(true);
+    setError(null);
+    const problem = await onSave(asset);
+    setSaving(false);
+    setError(problem);
+  }
+
+  return (
+    <form onSubmit={(event) => void save(event)} className="flex w-full max-w-md flex-col gap-4">
+      {/* The kind decides how the target is checked, so it cannot change later. */}
+      {!initial && (
+        <Selector
+          label="Kind"
+          options={Object.entries(KIND_NAMES).map(([value, label]) => ({ value, label }))}
+          value={asset.kind}
+          onChange={(value) => {
+            const kind = value as AssetKind;
+            set({ kind, platform: null, scan_types: KIND_SCANS[kind] });
+          }}
+        />
+      )}
+      <TextInput label="Asset Name" value={asset.name} onChange={(name) => set({ name })} />
+      {platforms && (
+        <Selector
+          label={asset.kind === "mobile_app" ? "Platform" : "Provider"}
+          options={platforms}
+          value={asset.platform ?? undefined}
+          onChange={(platform) => set({ platform: platform ?? null })}
+        />
+      )}
+      <TextInput
+        label={TARGET_LABELS[asset.kind]}
+        value={asset.target}
+        onChange={(target) => set({ target })}
+        description="Do not include passwords, tokens or keys."
+      />
+      <CheckboxList
+        label="Scan Types"
+        value={asset.scan_types}
+        onChange={(values) => set({ scan_types: values as ScanType[] })}
+      >
+        {KIND_SCANS[asset.kind].map((type) => (
+          <CheckboxListItem key={type} value={type} label={SCAN_NAMES[type]} />
+        ))}
+      </CheckboxList>
+      {error && <Banner status="error" role="alert" title={error} />}
+      <div className="flex gap-3">
+        <Button type="submit" label={action} variant="primary" isLoading={isSaving} />
+        <Button label="Cancel" onClick={onCancel} />
+      </div>
+    </form>
+  );
+}

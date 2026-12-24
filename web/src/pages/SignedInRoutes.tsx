@@ -6,6 +6,7 @@ import { loadSession } from "../features/auth/session";
 import { AppShell } from "../features/shell/AppShell";
 import { LoadError } from "../features/shell/States";
 import type { MeResponse } from "../types/api";
+import { AssetPage } from "./asset/AssetPage";
 import { HubPage } from "./hub/HubPage";
 import { NewHubPage } from "./hub/NewHubPage";
 import { ScopeMembersPage } from "./scope/ScopeMembersPage";
@@ -47,6 +48,7 @@ function Screens({ initial }: { initial: MeResponse }) {
         <Route path="/hubs/:hubId" element={<HubPage key={hubId} onHubsChanged={refresh} />} />
         <Route path="/scopes/:scopeId" element={<ScopePage onHubKnown={setScopeHubId} />} />
         <Route path="/scopes/:scopeId/members" element={<ScopeMembersPage onHubKnown={setScopeHubId} />} />
+        <Route path="/assets/:assetId" element={<AssetPage onHubKnown={setScopeHubId} />} />
         <Route
           path="*"
           element={<LoadError status={404} message="We could not find that page." onRetry={() => {}} />}

@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import JSON, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base
+from shared.db.base import Base
 
 
 class AuditLog(Base):

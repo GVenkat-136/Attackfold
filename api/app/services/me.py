@@ -1,8 +1,8 @@
 from sqlalchemy.orm import Session
 
-from app.models import User
 from app.schemas.auth import MeResponse, UserSummary
 from app.services.hubs import list_hubs
+from shared.db import User
 
 
 def describe_user(db: Session, user: User) -> MeResponse:

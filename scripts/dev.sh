@@ -30,7 +30,7 @@ stop() {
 trap stop EXIT
 trap 'exit 0' INT TERM
 
-.venv/bin/uvicorn app.main:app --app-dir api --reload --reload-dir api --port 4701 &
+.venv/bin/python -m uvicorn app.main:app --app-dir api --reload --reload-dir api --reload-dir shared --port 4701 &
 pids+=($!)
 for queue in fast heavy; do
   .venv/bin/celery -A workers.app worker -Q "$queue" -n "$queue@%h" --concurrency 2 --loglevel info &

@@ -6,10 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
 from app.core.permissions import ScopeAccess, require, scope_access
-from app.models import User
 from app.schemas.common import NameRequest
 from app.schemas.scopes import ScopeDetail, ScopeMemberRequest, ScopeMemberSummary
 from app.services import scopes
+from shared.db import User
 
 router = APIRouter(prefix="/api/v1/scopes")
 SAME_ORIGIN = [Depends(require_same_origin)]

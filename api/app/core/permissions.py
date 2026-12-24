@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Hub, HubMember, Role, Scope, ScopeMember, User
+from shared.db import Asset, Hub, HubMember, Role, Scope, ScopeMember, User
 
 
 def not_found() -> HTTPException:
@@ -37,6 +37,10 @@ class ScopeAccess:
 
     @property
     def can_rename(self) -> bool:
+        return self.role in (Role.OWNER, Role.OPERATOR)
+
+    @property
+    def can_manage_assets(self) -> bool:
         return self.role in (Role.OWNER, Role.OPERATOR)
 
     @property
@@ -83,6 +87,14 @@ def scope_access(db: Session, user: User, scope_id: uuid.UUID) -> ScopeAccess:
             detail=f"You are not a member of this Scope. Ask {' or '.join(owners)} to add you.",
         )
     return ScopeAccess(scope, access.hub, role)
+
+
+def asset_access(db: Session, user: User, asset_id: uuid.UUID) -> tuple[Asset, ScopeAccess]:
+    """Asset access is its Scope's access. There are no Asset-level permissions."""
+    asset = db.get(Asset, asset_id)
+    if asset is None:
+        raise not_found()
+    return asset, scope_access(db, user, asset.scope_id)
 
 
 def require(allowed: bool, message: str) -> None:

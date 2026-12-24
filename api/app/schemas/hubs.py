@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.models.hub import Role
+from shared.db.hub import Role
 
 
 class HubSummary(BaseModel):

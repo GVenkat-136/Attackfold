@@ -2,7 +2,7 @@ from alembic import context
 from sqlalchemy import create_engine
 
 from app.core.settings import get_settings
-from app.models import Base
+from shared.db import Base
 
 
 def database_url() -> str:

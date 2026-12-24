@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog
+from shared.db import AuditLog
 
 
 def record(

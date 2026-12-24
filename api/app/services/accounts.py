@@ -4,8 +4,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, Identity, User
 from app.services.hubs import add_hub
+from shared.db import AuditLog, Identity, User
 
 PROVIDER = "google"
 

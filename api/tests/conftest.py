@@ -20,7 +20,7 @@ from app.auth.google import build_google_client, get_google_client
 from app.core.database import get_db
 from app.core.settings import ApiSettings, get_settings
 from app.main import app
-from app.models import Base
+from shared.db import Base
 
 APP_URL = "http://localhost:4700"
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"

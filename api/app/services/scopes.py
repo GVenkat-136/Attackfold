@@ -5,9 +5,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.permissions import HubAccess, ScopeAccess, hub_role
-from app.models import HubMember, Role, Scope, ScopeMember, User
 from app.schemas.scopes import ScopeDetail, ScopeMemberSummary, ScopeSummary
 from app.services.audit import record
+from shared.db import HubMember, Role, Scope, ScopeMember, User
 
 
 class NameTaken(Exception):
@@ -47,6 +47,7 @@ def describe_scope(access: ScopeAccess) -> ScopeDetail:
         hub_name=access.hub.name,
         can_rename=access.can_rename,
         can_manage_members=access.can_manage_members,
+        can_manage_assets=access.can_manage_assets,
     )
 
 

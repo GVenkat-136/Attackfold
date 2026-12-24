@@ -23,7 +23,7 @@ test("server errors and bad input get our own wording", async () => {
   assert.ok(!failed.ok && !failed.message.includes("traceback"));
   answer(422, JSON.stringify({ detail: [{ msg: "raw" }] }));
   const invalid = await request("/x", "POST", { name: "" });
-  assert.ok(!invalid.ok && invalid.message.startsWith("Enter a name"));
+  assert.ok(!invalid.ok && invalid.message.startsWith("Check what you entered"));
 });
 
 test("an empty success has no data", async () => {

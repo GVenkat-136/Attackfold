@@ -3,7 +3,7 @@ export type Result<T> =
   | { ok: false; status: number; message: string };
 
 const UNREACHABLE = "We cannot reach the server. Check your connection and try again.";
-const INVALID_NAME = "Enter a name of up to 100 characters.";
+const INVALID_INPUT = "Check what you entered. A name can be up to 100 characters.";
 
 /** Calls our own API. Errors come back as plain sentences that are safe to show. */
 export async function request<T>(
@@ -29,7 +29,7 @@ export async function request<T>(
 }
 
 async function readMessage(response: Response): Promise<string> {
-  if (response.status === 422) return INVALID_NAME;
+  if (response.status === 422) return INVALID_INPUT;
   if (response.status >= 500) return UNREACHABLE;
   try {
     const { detail } = (await response.json()) as { detail?: unknown };

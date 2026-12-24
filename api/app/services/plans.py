@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Hub, HubMember, Plan
+from shared.db import Hub, HubMember, Plan
 
 TRIAL_LENGTH = timedelta(days=14)
 

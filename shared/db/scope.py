@@ -3,8 +3,8 @@ import uuid
 from sqlalchemy import ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base
-from app.models.hub import Role, role_column_type
+from shared.db.base import Base
+from shared.db.hub import Role, role_column_type
 
 
 class Scope(Base):

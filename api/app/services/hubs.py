@@ -4,10 +4,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import HubAccess
-from app.models import Hub, HubMember, Plan, Role, Scope, ScopeMember, User
 from app.schemas.hubs import HubDetail, HubSummary, PersonSummary
 from app.services.audit import record
 from app.services.plans import effective_plan, plan_for_new_hub
+from shared.db import Hub, HubMember, Plan, Role, Scope, ScopeMember, User
 
 
 def list_hubs(db: Session, user_id: uuid.UUID) -> list[HubSummary]:

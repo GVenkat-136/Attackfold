@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.models.base import Base
+from shared.db.base import Base
 
 
 class Role(enum.StrEnum):

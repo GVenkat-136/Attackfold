@@ -8,7 +8,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.settings import ApiSettings
-from app.models import LoginSession, User
+from shared.db import LoginSession, User
 
 IDLE_TIMEOUT = timedelta(hours=24)
 ABSOLUTE_LIFETIME = timedelta(days=30)

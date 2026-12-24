@@ -4,8 +4,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from app.models import LoginSession
 from conftest import APP_URL, FakeGoogle, sign_in
+from shared.db import LoginSession
 
 ME = "/api/v1/auth/me"
 ORIGIN = {"origin": APP_URL}

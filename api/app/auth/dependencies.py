@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 from app.auth.cookies import session_cookie_name
 from app.core.database import get_db
 from app.core.settings import ApiSettings, get_settings
-from app.models import User
 from app.services.sessions import find_user
+from shared.db import User
 
 Database = Annotated[Session, Depends(get_db)]
 Settings = Annotated[ApiSettings, Depends(get_settings)]

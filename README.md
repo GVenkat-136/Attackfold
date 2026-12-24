@@ -66,7 +66,7 @@ uv run alembic -c api/alembic.ini upgrade head
 
 ```sh
 uv sync
-uv run uvicorn app.main:app --app-dir api --reload --port 4701
+uv run python -m uvicorn app.main:app --app-dir api --reload --port 4701
 curl http://127.0.0.1:4701/health
 ```
 

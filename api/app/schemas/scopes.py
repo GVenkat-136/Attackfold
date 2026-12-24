@@ -2,8 +2,8 @@ import uuid
 
 from pydantic import BaseModel
 
-from app.models.hub import Role
 from app.schemas.hubs import PersonSummary
+from shared.db.hub import Role
 
 
 class ScopeSummary(BaseModel):
@@ -17,6 +17,7 @@ class ScopeDetail(ScopeSummary):
     hub_name: str
     can_rename: bool
     can_manage_members: bool
+    can_manage_assets: bool
 
 
 class ScopeMemberSummary(PersonSummary):

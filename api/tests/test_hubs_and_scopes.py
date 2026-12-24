@@ -9,10 +9,10 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.settings import ApiSettings
-from app.models import AuditLog, Hub, HubMember, Role, User
 from app.services.accounts import sign_in_google
 from app.services.sessions import start_session
 from conftest import APP_URL
+from shared.db import AuditLog, Hub, HubMember, Role, User
 
 ORIGIN = {"origin": APP_URL}
 HUBS = "/api/v1/hubs"

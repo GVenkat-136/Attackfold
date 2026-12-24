@@ -6,8 +6,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.logging import CALLBACK_PATH, HideCallbackQuery
-from app.models import AuditLog, Base, Hub, HubMember, LoginSession, Role, User
 from conftest import APP_URL, FakeGoogle, sign_in, start_login
+from shared.db import AuditLog, Base, Hub, HubMember, LoginSession, Role, User
 
 FAILED = f"{APP_URL}/?auth_error=provider_failed"
 

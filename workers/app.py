@@ -8,7 +8,12 @@ HEAVY_QUEUE = "heavy"
 
 redis_url = get_settings().redis_url.get_secret_value()
 
-app = Celery("attackfold", broker=redis_url, backend=redis_url)
+app = Celery(
+    "attackfold",
+    broker=redis_url,
+    backend=redis_url,
+    include=["workers.tasks.verification"],
+)
 app.conf.update(
     task_queues=(Queue(FAST_QUEUE), Queue(HEAVY_QUEUE)),
     task_default_queue=FAST_QUEUE,

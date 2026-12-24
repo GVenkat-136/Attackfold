@@ -8,10 +8,17 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "api"))
+sys.path[:0] = [str(ROOT), str(ROOT / "api")]
 
 from pydantic import BaseModel
 
+from app.schemas.assets import (
+    AssetCreate,
+    AssetDetail,
+    AssetSummary,
+    AssetUpdate,
+    VerificationRequest,
+)
 from app.schemas.auth import MeResponse
 from app.schemas.common import NameRequest
 from app.schemas.hubs import HubDetail, PersonSummary
@@ -31,6 +38,11 @@ MODELS: list[type[BaseModel]] = [
     ScopeDetail,
     ScopeMemberSummary,
     ScopeMemberRequest,
+    AssetSummary,
+    AssetDetail,
+    AssetCreate,
+    AssetUpdate,
+    VerificationRequest,
 ]
 OUTPUT = ROOT / "web" / "src" / "types" / "api.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean"}

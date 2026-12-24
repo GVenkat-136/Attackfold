@@ -1,0 +1,242 @@
+import secrets
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.permissions import ScopeAccess
+from app.core.queue import TaskQueue
+from app.schemas.assets import AssetCreate, AssetDetail, AssetSummary, AssetUpdate, Proof
+from app.schemas.targets import clean_scan_types, clean_target
+from app.services.audit import record
+from app.services.plans import effective_plan
+from shared.db import (
+    Asset,
+    AuditLog,
+    Hub,
+    Plan,
+    ScanType,
+    Scope,
+    User,
+    VerificationMethod,
+    VerificationStatus,
+)
+from shared.verification import (
+    NEEDS_PROOF,
+    TASK_NAME,
+    dns_record_name,
+    file_url,
+    host_of,
+    proof_value,
+)
+
+SECONDS_BETWEEN_CHECKS = 30
+CHECKS_PER_DAY = 20
+CHECKS_PER_USER_PER_DAY = 50
+CHECKS_PER_HOST_PER_DAY = 60
+
+
+class NameTaken(Exception):
+    pass
+
+
+class LimitReached(Exception):
+    pass
+
+
+class TooManyChecks(Exception):
+    pass
+
+
+class NoProofNeeded(Exception):
+    pass
+
+
+class QueueDown(Exception):
+    pass
+
+
+def _status(asset: Asset) -> VerificationStatus | None:
+    return asset.proof_state(datetime.now(UTC)) if asset.kind in NEEDS_PROOF else None
+
+
+def _message(asset: Asset) -> str | None:
+    state = asset.proof_state(datetime.now(UTC))
+    if state is not VerificationStatus.FAILED:
+        return None
+    return asset.verification_message or "The check did not finish. Try again."
+
+
+def _lock(db: Session, asset: Asset) -> None:
+    """Reads the row again and holds it, so a change and a check result cannot interleave."""
+    db.refresh(asset, with_for_update=True)
+
+
+def _limit_checks(db: Session, user_id: uuid.UUID, host: str, now: datetime) -> None:
+    """Counted from the audit log, which outlives a deleted Asset."""
+    db.scalars(select(User.id).where(User.id == user_id).with_for_update()).one()
+    recent = select(func.count(AuditLog.id)).where(
+        AuditLog.action == "asset.verification_requested",
+        AuditLog.created_at > now - timedelta(days=1),
+    )
+    by_user = db.scalar(recent.where(AuditLog.actor_id == user_id)) or 0
+    for_host = db.scalar(recent.where(AuditLog.detail["host"].as_string() == host)) or 0
+    if by_user >= CHECKS_PER_USER_PER_DAY or for_host >= CHECKS_PER_HOST_PER_DAY:
+        raise TooManyChecks("There have been too many checks today. Try again tomorrow.")
+
+
+def summarise(asset: Asset) -> AssetSummary:
+    return AssetSummary(
+        id=asset.id,
+        name=asset.name,
+        kind=asset.kind,
+        target=asset.target,
+        verification_status=_status(asset),
+    )
+
+
+def describe(asset: Asset, access: ScopeAccess) -> AssetDetail:
+    proof = None
+    if asset.kind in NEEDS_PROOF:
+        host = host_of(asset.target)
+        proof = Proof(
+            status=asset.proof_state(datetime.now(UTC)),
+            message=_message(asset),
+            verified_at=asset.verified_at,
+            dns_record_name=dns_record_name(host),
+            file_url=file_url(host),
+            value=proof_value(asset.verification_token),
+        )
+    return AssetDetail(
+        **summarise(asset).model_dump(),
+        platform=asset.platform,
+        scan_types=[ScanType(item) for item in asset.scan_types],
+        scope_id=access.scope.id,
+        scope_name=access.scope.name,
+        hub_id=access.hub.id,
+        can_manage=access.can_manage_assets,
+        proof=proof,
+    )
+
+
+def list_assets(db: Session, scope_id: uuid.UUID) -> list[AssetSummary]:
+    assets = db.scalars(select(Asset).where(Asset.scope_id == scope_id).order_by(Asset.name)).all()
+    return [summarise(asset) for asset in assets]
+
+
+def _check_limit(db: Session, hub_id: uuid.UUID) -> None:
+    # Locking the Hub stops two requests from both taking the last place.
+    hub = db.scalars(select(Hub).where(Hub.id == hub_id).with_for_update()).one()
+    plan_name = db.scalars(select(Plan.name).where(Plan.id == hub.plan_id)).one()
+    name, _ = effective_plan(plan_name, hub.trial_ends_at)
+    limits = db.scalars(select(Plan.limits).where(Plan.name == name)).one()
+    limit = limits.get("assets_per_hub")
+    used = db.scalar(
+        select(func.count(Asset.id))
+        .join(Scope, Scope.id == Asset.scope_id)
+        .where(Scope.hub_id == hub_id)
+    )
+    if limit is not None and (used or 0) >= limit:
+        message = f"Your {name.title()} plan allows {limit} Assets in a Hub."
+        if name == "free":
+            pro = db.scalars(select(Plan.limits).where(Plan.name == "pro")).one()
+            message += f" Pro allows {pro['assets_per_hub']}."
+        raise LimitReached(message)
+
+
+def _save(db: Session) -> None:
+    try:
+        db.flush()
+    except IntegrityError as error:
+        db.rollback()
+        raise NameTaken from error
+
+
+def create_asset(db: Session, user_id: uuid.UUID, access: ScopeAccess, body: AssetCreate) -> Asset:
+    target, platform = clean_target(body.kind, body.target, body.platform)
+    scan_types = clean_scan_types(body.kind, body.scan_types)
+    _check_limit(db, access.hub.id)
+    asset = Asset(
+        scope_id=access.scope.id,
+        name=body.name,
+        kind=body.kind,
+        target=target,
+        platform=platform,
+        scan_types=scan_types,
+        verification_token=secrets.token_urlsafe(32),
+    )
+    db.add(asset)
+    _save(db)
+    detail = {"scope_id": str(access.scope.id), "target": target}
+    record(db, user_id, "asset.created", "asset", asset.id, detail)
+    db.commit()
+    return asset
+
+
+def update_asset(db: Session, user_id: uuid.UUID, asset: Asset, body: AssetUpdate) -> None:
+    _lock(db, asset)
+    target, platform = clean_target(asset.kind, body.target, body.platform)
+    old_target = asset.target
+    if target != asset.target:
+        # Proof belongs to one target. A new target must be proven again.
+        asset.verification_status = VerificationStatus.UNVERIFIED
+        asset.verification_token = secrets.token_urlsafe(32)
+        asset.verification_message = None
+        asset.verified_at = None
+        asset.verified_target = None
+    asset.scan_types = clean_scan_types(asset.kind, body.scan_types)
+    asset.name, asset.target, asset.platform = body.name, target, platform
+    _save(db)
+    detail = {"scope_id": str(asset.scope_id), "old_target": old_target, "target": target}
+    record(db, user_id, "asset.updated", "asset", asset.id, detail)
+    db.commit()
+
+
+def delete_asset(db: Session, user_id: uuid.UUID, asset: Asset) -> None:
+    _lock(db, asset)
+    detail = {"scope_id": str(asset.scope_id), "target": asset.target}
+    record(db, user_id, "asset.deleted", "asset", asset.id, detail)
+    db.delete(asset)
+    db.commit()
+
+
+def request_verification(
+    db: Session,
+    user_id: uuid.UUID,
+    asset: Asset,
+    method: VerificationMethod,
+    queue: TaskQueue,
+) -> None:
+    if asset.kind not in NEEDS_PROOF:
+        raise NoProofNeeded
+    _lock(db, asset)
+    now = datetime.now(UTC)
+    host = host_of(asset.target)
+    last = asset.check_requested_at
+    if last and now - last < timedelta(seconds=SECONDS_BETWEEN_CHECKS):
+        raise TooManyChecks("Wait a few seconds before checking again.")
+    started = asset.check_window_started_at
+    if started is None or now - started >= timedelta(days=1):
+        asset.check_window_started_at, asset.checks_in_window = now, 0
+    if asset.checks_in_window >= CHECKS_PER_DAY:
+        raise TooManyChecks("This Asset has been checked many times today. Try again tomorrow.")
+    _limit_checks(db, user_id, host, now)
+    asset.checks_in_window += 1
+    asset.check_requested_at = now
+    asset.verification_status = VerificationStatus.CHECKING
+    asset.verification_message = None
+    asset.verified_at = None
+    asset.verified_target = None
+    detail = {"method": method.value, "host": host, "target": asset.target}
+    record(db, user_id, "asset.verification_requested", "asset", asset.id, detail)
+    db.commit()
+    try:
+        args = [str(asset.id), str(user_id), method.value, asset.target, now.isoformat()]
+        queue.send(TASK_NAME, args)
+    except Exception as error:
+        asset.verification_status = VerificationStatus.FAILED
+        asset.verification_message = "We could not start the check. Try again shortly."
+        db.commit()
+        raise QueueDown from error
