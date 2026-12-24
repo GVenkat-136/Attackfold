@@ -1,8 +1,8 @@
 # Attackfold
 
 A security testing platform that scans mobile apps, web apps, APIs, infrastructure
-and AI systems. The project skeleton and landing page are in
-place. Sign-in is not built yet.
+and AI systems. The landing page and Google sign-in are built.
+Scanning is not built yet.
 
 ## Requirements
 
@@ -25,12 +25,41 @@ Run every command from the repository root unless it says otherwise.
 | Postgres | 4702 |
 | Redis | 4703 |
 
+## Start everything
+
+```sh
+make dev
+```
+
+This starts Postgres and Redis, applies migrations, then runs the API, both
+workers and the web app at `http://localhost:4700`. Ctrl+C stops them.
+`make down` stops Postgres and Redis, and `make check` runs the tests and checks.
+
+The sections below run each part on its own.
+
 ## Postgres and Redis
 
 ```sh
 docker compose --env-file .env -f infra/docker-compose.yml up -d
 docker compose --env-file .env -f infra/docker-compose.yml ps
 docker compose --env-file .env -f infra/docker-compose.yml down
+```
+
+## Google sign-in
+
+Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`, from a Web
+application client with this authorized redirect URI:
+
+```text
+http://localhost:4700/api/v1/auth/google/callback
+```
+
+Open the app at `http://localhost:4700`. Run the API and the web app together.
+
+## Database
+
+```sh
+uv run alembic -c api/alembic.ini upgrade head
 ```
 
 ## API
@@ -62,7 +91,8 @@ npm run dev
 
 ```sh
 uv run pytest
-uv run mypy api workers shared
-uv run ruff check api workers shared
+uv run mypy api workers shared scripts
+uv run ruff check api workers shared scripts
+uv run python scripts/generate_types.py
 (cd web && npm test && npm run build)
 ```

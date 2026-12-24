@@ -19,6 +19,8 @@ class ApiSettings(BaseSettings):
 
     app_base_url: str = "http://localhost:4700"
     session_secret: SecretStr | None = None
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
     token_encryption_key: SecretStr | None = None
     database_url: SecretStr | None = None
     redis_url: SecretStr = SecretStr("redis://127.0.0.1:4703/0")

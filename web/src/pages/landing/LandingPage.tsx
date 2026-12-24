@@ -6,7 +6,7 @@ import { FeaturePoints } from "../../features/landing/FeaturePoints";
 import { Footer } from "../../features/landing/Footer";
 import { TechStrip } from "../../features/landing/TechStrip";
 
-export function LandingPage() {
+export function LandingPage({ isServiceDown }: { isServiceDown: boolean }) {
   return (
     <div className="flex min-h-screen flex-col bg-body text-primary">
       <header className="px-4 py-4 sm:px-8">
@@ -22,7 +22,7 @@ export function LandingPage() {
           <Text as="p" size="lg" color="secondary" justify="center" display="block">
             Confirmed findings are shown with proof, not guesses.
           </Text>
-          <SignInPanel />
+          <SignInPanel isServiceDown={isServiceDown} />
           <Text as="p" justify="center" display="block">
             Every new Hub starts with a 14-day Pro trial. No card needed.
           </Text>

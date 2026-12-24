@@ -3,31 +3,38 @@ name = "attackfold"
 version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic==1.20.1",
+    "authlib==1.10.0",
     "celery[redis]==5.7.0",
     "fastapi==0.168.4",
+    "httpx2==2.18.2",
+    "itsdangerous==2.2.0",
+    "psycopg[binary]==3.3.11",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
     "redis",
+    "sqlalchemy==2.1.10",
     "uvicorn==0.58.0",
 ]
 
 [dependency-groups]
-dev = ["httpx==0.29.0", "mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
+dev = ["mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
 
 [tool.uv]
 package = false
 
 [tool.pytest.ini_options]
-pythonpath = [".", "api"]
+pythonpath = [".", "api", "api/tests", "scripts"]
 testpaths = ["api/tests", "workers/tests"]
 addopts = "--import-mode=importlib"
 
 [tool.ruff]
-src = [".", "api"]
+src = [".", "api", "api/tests", "scripts"]
+line-length = 100
 
 [tool.mypy]
 python_version = "3.12"
-mypy_path = "api"
+mypy_path = "api:api/tests:scripts"
 explicit_package_bases = true
 strict = true
 plugins = ["pydantic.mypy"]
