@@ -29,7 +29,7 @@ def _scanners(db: Session, sweep: Sweep) -> tuple[set[str], set[str]]:
     return finished, {run.scanner for run in runs if run.truncated}
 
 
-def compare(db: Session, base: Sweep, head: Sweep) -> Comparison:
+def compare(db: Session, base: Sweep, head: Sweep, editable: set[uuid.UUID]) -> Comparison:
     if base.status is not SweepStatus.FINISHED or head.status is not SweepStatus.FINISHED:
         raise CannotCompare("Only finished Sweeps can be compared.")
     if base.target != head.target:
@@ -52,7 +52,7 @@ def compare(db: Session, base: Sweep, head: Sweep) -> Comparison:
         groups[group].append(finding_id)
 
     def listed(name: str) -> list[FindingSummary]:
-        return findings_for(db, groups[name])
+        return findings_for(db, groups[name], editable)
 
     first, second = summarise(db, [base, head])
     return Comparison(

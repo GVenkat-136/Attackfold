@@ -4,13 +4,22 @@ import uuid
 from datetime import UTC, datetime
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from shared.db import Asset, Finding, ScannerRun, Scope, Sweep, SweepFinding, SweepStatus
-from shared.findings import FindingData, ProofStatus, ScannerResult
+from shared.db import (
+    Asset,
+    Finding,
+    FindingEvent,
+    ScannerRun,
+    Scope,
+    Sweep,
+    SweepFinding,
+    SweepStatus,
+)
+from shared.findings import FindingData, FindingStatus, ProofStatus, ScannerResult
 from shared.scanners import Manifest, scanners_for
 from shared.sweeps import TASK_NAME, clone_url, sweep_state
 from workers.app import app
@@ -37,16 +46,52 @@ def _claim(db: Session, sweep_id: uuid.UUID) -> Sweep | None:
     return sweep
 
 
+def _reopen_if_back(db: Session, sweep: Sweep, finding: Finding, data: FindingData) -> None:
+    """Undoes "fixed" when this Sweep shows it is not. Other decisions are left alone."""
+    if finding.scanner.startswith("secrets-"):
+        # A revoked secret stays in history, so only one that still works counts.
+        if data.proof_status is not ProofStatus.CONFIRMED:
+            return
+        reason = "The secret still works."
+    else:
+        # Another branch may simply not have the fix yet.
+        if sweep.version is not None:
+            return
+        reason = "Found again on the default branch."
+    marked = db.scalar(
+        select(func.max(FindingEvent.created_at)).where(FindingEvent.finding_id == finding.id)
+    )
+    # A Sweep asked for before the fix was marked may have scanned the old code.
+    if marked is not None and sweep.created_at <= marked:
+        return
+    db.add(
+        FindingEvent(
+            finding_id=finding.id,
+            from_status=finding.status,
+            to_status=FindingStatus.OPEN,
+            reason=reason,
+            # Not the default: that is when the transaction began, before the scan.
+            created_at=func.clock_timestamp(),
+        )
+    )
+    finding.status = FindingStatus.OPEN
+    finding.revision += 1
+
+
 def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[FindingData]) -> None:
     """One issue stays one row. Its status is kept when a later Sweep sees it again."""
     # Two Sweeps of one Asset take turns, so they cannot add the same finding twice.
-    db.get(Asset, sweep.asset_id, with_for_update=True)
+    # "No key update", so it does not also block a new Sweep of the Asset from being added.
+    db.get(Asset, sweep.asset_id, with_for_update={"key_share": True})
     known = {
         finding.fingerprint: finding
+        # Locked, so a status someone is setting right now is not overwritten.
         for finding in db.scalars(
-            select(Finding).where(
-                Finding.asset_id == sweep.asset_id, Finding.target == sweep.target
-            )
+            select(Finding)
+            .where(Finding.asset_id == sweep.asset_id, Finding.target == sweep.target)
+            .order_by(Finding.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
     }
     seen: set[str] = set()
@@ -70,6 +115,8 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
                 del values["proof_status"], values["proof_reason"]
             for name, value in values.items():
                 setattr(finding, name, value)
+            if finding.status == FindingStatus.FIXED:
+                _reopen_if_back(db, sweep, finding, data)
         db.flush()
         db.add(SweepFinding(sweep_id=sweep.id, finding_id=finding.id))
 

@@ -4,7 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from shared.db import ScanType, SweepStatus
-from shared.findings import ProofStatus, Severity
+from shared.findings import FindingStatus, ProofStatus, Severity
 
 
 class SweepRequest(BaseModel):
@@ -67,6 +67,10 @@ class FindingSummary(BaseModel):
     guidance: str
     proof_status: ProofStatus
     proof_reason: str
+    status: FindingStatus
+    revision: int
+    # Whether this person may change the status.
+    can_change: bool
 
 
 class SweepDetail(SweepSummary):

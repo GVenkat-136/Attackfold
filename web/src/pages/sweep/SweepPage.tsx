@@ -8,6 +8,8 @@ import { useNavigate, useParams } from "react-router";
 
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
+import { FindingFilters } from "../../features/findings/FindingFilters";
+import { matches, type Filters } from "../../features/findings/status";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useShowHub, useWorkspace } from "../../features/shell/workspace";
@@ -24,12 +26,15 @@ export function SweepPage() {
   const navigate = useNavigate();
   const { me } = useWorkspace();
   const [error, setError] = useState<string | null>(null);
+  // Everything this Sweep found, until a filter is chosen.
+  const [filters, setFilters] = useState<Filters>({ status: "", severity: "", category: "", asset_id: "" });
   useShowHub(sweep.result?.ok ? sweep.result.data.hub_id : null);
   usePolling(sweep.result?.ok === true && isWaiting(sweep.result.data.status), sweep.reload);
 
   if (!sweep.result) return <Loading />;
   if (!sweep.result.ok) return <LoadError {...sweep.result} onRetry={() => void sweep.reload()} />;
   const detail = sweep.result.data;
+  const shown = detail.findings.filter((finding) => matches(finding, filters));
 
   async function retry() {
     setError(null);
@@ -92,7 +97,9 @@ export function SweepPage() {
             {outcome(detail)}. Unconfirmed means nothing has proven yet that it can be used against you.
             {detail.finding_count > detail.findings.length && ` Showing the first ${detail.findings.length}.`}
           </Text>
-          <FindingList findings={detail.findings} />
+          <FindingFilters value={filters} onChange={setFilters} />
+          {shown.length === 0 && <Text as="p">No findings match these filters.</Text>}
+          <FindingList findings={shown} onChanged={() => void sweep.reload()} />
         </>
       )}
     </>

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.permissions import HubAccess, ScopeAccess
 from app.core.queue import TaskQueue
+from app.schemas.findings import AssetOption
 from app.schemas.sweeps import FindingSummary, ScannerState, SweepDetail, SweepSummary
 from app.services.audit import record
 from app.services.plans import effective_plan
@@ -26,6 +27,7 @@ from shared.db import (
     SweepStatus,
     User,
 )
+from shared.findings import FindingStatus, Severity
 from shared.scanners import manifests, scanners_for
 from shared.sweeps import TASK_NAME, clone_url, is_active, sweep_state, valid_version
 
@@ -191,7 +193,9 @@ def hub_sweeps(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[Sweep
     return summarise(db, db.scalars(query))
 
 
-def _findings(db: Session, query: Select[Finding, str]) -> list[FindingSummary]:
+def _findings(
+    db: Session, query: Select[Finding, str, uuid.UUID, bool], editable: set[uuid.UUID]
+) -> list[FindingSummary]:
     # The worst come first, so a long list never cuts them off.
     rank = case({name: at for at, name in enumerate(SEVERITY_ORDER)}, value=Finding.severity)
     rows = db.execute(query.order_by(rank, Finding.path, Finding.line).limit(500)).all()
@@ -218,35 +222,87 @@ def _findings(db: Session, query: Select[Finding, str]) -> list[FindingSummary]:
             guidance=f.guidance,
             proof_status=f.proof_status,
             proof_reason=f.proof_reason,
+            status=f.status,
+            revision=f.revision,
+            # An old address is history: nothing there can be acted on.
+            can_change=current and scope_id in editable,
         )
-        for f, asset_name in rows
+        for f, asset_name, scope_id, current in rows
     ]
 
 
-def hub_findings(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[FindingSummary]:
+def _editable_scopes(db: Session, user_id: uuid.UUID, access: HubAccess) -> set[uuid.UUID]:
+    """The Scopes where this person's role lets them change things."""
+    if access.role is Role.OWNER:
+        return set(db.scalars(select(Scope.id).where(Scope.hub_id == access.hub.id)))
     query = (
-        select(Finding, Asset.name)
+        select(ScopeMember.scope_id)
+        .join(Scope, Scope.id == ScopeMember.scope_id)
+        .where(
+            Scope.hub_id == access.hub.id,
+            ScopeMember.user_id == user_id,
+            ScopeMember.role.in_((Role.OWNER, Role.OPERATOR)),
+        )
+    )
+    return set(db.scalars(query))
+
+
+def _hub_query(
+    db: Session, user_id: uuid.UUID, access: HubAccess
+) -> Select[Finding, str, uuid.UUID, bool]:
+    return (
+        select(Finding, Asset.name, Asset.scope_id, Finding.target == Asset.target)
         .join(Asset, Asset.id == Finding.asset_id)
         .where(
             Asset.scope_id.in_(visible_scope_ids(db, user_id, access)),
             Finding.target == Asset.target,
         )
     )
-    return _findings(db, query)
 
 
-def findings_for(db: Session, ids: list[uuid.UUID]) -> list[FindingSummary]:
+def hub_findings(
+    db: Session,
+    user_id: uuid.UUID,
+    access: HubAccess,
+    status: FindingStatus | None = None,
+    severity: Severity | None = None,
+    category: str | None = None,
+    asset_id: uuid.UUID | None = None,
+) -> list[FindingSummary]:
+    # Filtered here, before the list is cut off at its limit.
+    query = _hub_query(db, user_id, access)
+    if status:
+        query = query.where(Finding.status == status)
+    if severity:
+        query = query.where(Finding.severity == severity)
+    if category:
+        query = query.where(Finding.scanner.startswith(f"{category}-", autoescape=True))
+    if asset_id:
+        query = query.where(Finding.asset_id == asset_id)
+    return _findings(db, query, _editable_scopes(db, user_id, access))
+
+
+def finding_assets(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[AssetOption]:
+    """The Assets that have findings, to filter by."""
+    found = _hub_query(db, user_id, access).with_only_columns(Finding.asset_id)
+    rows = db.execute(select(Asset.id, Asset.name).where(Asset.id.in_(found)).order_by(Asset.name))
+    return [AssetOption(id=asset_id, name=name) for asset_id, name in rows]
+
+
+def findings_for(
+    db: Session, ids: list[uuid.UUID], editable: set[uuid.UUID]
+) -> list[FindingSummary]:
     query = (
-        select(Finding, Asset.name)
+        select(Finding, Asset.name, Asset.scope_id, Finding.target == Asset.target)
         .join(Asset, Asset.id == Finding.asset_id)
         .where(Finding.id.in_(ids))
     )
-    return _findings(db, query)
+    return _findings(db, query, editable)
 
 
 def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetail:
     query = (
-        select(Finding, Asset.name)
+        select(Finding, Asset.name, Asset.scope_id, Finding.target == Asset.target)
         .join(Asset, Asset.id == Finding.asset_id)
         .join(SweepFinding, SweepFinding.finding_id == Finding.id)
         .where(SweepFinding.sweep_id == sweep.id)
@@ -278,5 +334,5 @@ def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetai
         checked_secrets=sweep.verify_secrets,
         not_scanned=[ScanType(chosen) for chosen in asset.scan_types if chosen not in covered],
         has_sbom=any(run.sbom is not None for run in runs),
-        findings=_findings(db, query),
+        findings=_findings(db, query, {access.scope.id} if access.can_manage_assets else set()),
     )

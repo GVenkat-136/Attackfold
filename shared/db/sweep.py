@@ -89,7 +89,24 @@ class Finding(Base):
     proof_status: Mapped[str] = mapped_column(String(12))
     proof_reason: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(String(16), default="open")
+    # Goes up with each status change, so two people cannot overwrite each other.
+    revision: Mapped[int] = mapped_column(default=0, server_default="0")
     fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class FindingEvent(Base):
+    """The history of a finding's status."""
+
+    __tablename__ = "finding_events"
+
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), index=True
+    )
+    # Empty when Attackfold reopened it.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), index=True)
+    from_status: Mapped[str] = mapped_column(String(16))
+    to_status: Mapped[str] = mapped_column(String(16))
+    reason: Mapped[str] = mapped_column(String(500), default="")
 
 
 class SweepFinding(Base):

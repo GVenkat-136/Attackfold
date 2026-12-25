@@ -33,6 +33,11 @@ export interface AssetDetail {
 
 export type AssetKind = "repository" | "web_app" | "api" | "mobile_app" | "cloud_account" | "ai_model";
 
+export interface AssetOption {
+  id: string;
+  name: string;
+}
+
 export interface AssetSummary {
   id: string;
   name: string;
@@ -73,6 +78,21 @@ export interface Connection {
   updated_at: string;
 }
 
+export interface FindingEventView {
+  at: string;
+  by: string;
+  from_status: FindingStatus;
+  to_status: FindingStatus;
+  reason: string;
+}
+
+export interface FindingRef {
+  id: string;
+  revision: number;
+}
+
+export type FindingStatus = "open" | "fixed" | "accepted_risk" | "dismissed";
+
 export interface FindingSummary {
   id: string;
   asset_id: string;
@@ -95,6 +115,9 @@ export interface FindingSummary {
   guidance: string;
   proof_status: ProofStatus;
   proof_reason: string;
+  status: FindingStatus;
+  revision: number;
+  can_change: boolean;
 }
 
 export interface GitHubStatus {
@@ -199,6 +222,12 @@ export interface ScopeSummary {
 }
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
+
+export interface StatusChange {
+  status: FindingStatus;
+  reason: string;
+  findings: FindingRef[];
+}
 
 export interface SweepDetail {
   id: string;

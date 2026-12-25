@@ -4,7 +4,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.auth.cookies import is_https
 from app.core.logging import configure_logging
 from app.core.settings import get_settings
-from app.routers import assets, auth, github, health, hubs, scopes, sweeps
+from app.routers import assets, auth, findings, github, health, hubs, scopes, sweeps
 
 settings = get_settings()
 if settings.session_secret is None:
@@ -29,3 +29,4 @@ app.include_router(scopes.router)
 app.include_router(assets.router)
 app.include_router(sweeps.router)
 app.include_router(github.router)
+app.include_router(findings.router)

@@ -21,6 +21,7 @@ from app.schemas.assets import (
 )
 from app.schemas.auth import MeResponse
 from app.schemas.common import NameRequest
+from app.schemas.findings import AssetOption, FindingEventView, FindingRef, StatusChange
 from app.schemas.github import (
     AccountChoice,
     Choice,
@@ -75,6 +76,10 @@ MODELS: list[type[BaseModel]] = [
     AccountChoice,
     Choice,
     RepositoryOption,
+    FindingRef,
+    StatusChange,
+    FindingEventView,
+    AssetOption,
 ]
 OUTPUT = ROOT / "web" / "src" / "types" / "api.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean"}

@@ -5,7 +5,7 @@ from shared.db.github import GitHubConnection, GitHubState
 from shared.db.hub import Hub, HubMember, Plan, Role
 from shared.db.scope import Scope, ScopeMember
 from shared.db.session import LoginSession
-from shared.db.sweep import Finding, ScannerRun, Sweep, SweepFinding, SweepStatus
+from shared.db.sweep import Finding, FindingEvent, ScannerRun, Sweep, SweepFinding, SweepStatus
 from shared.db.user import Identity, User
 from shared.db.versions import VersionList
 
@@ -15,6 +15,7 @@ __all__ = [
     "AuditLog",
     "Base",
     "Finding",
+    "FindingEvent",
     "GitHubConnection",
     "GitHubState",
     "Hub",

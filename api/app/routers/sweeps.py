@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
 from app.core.permissions import asset_access, hub_access, not_found, require, scope_access
 from app.core.queue import Queue
+from app.schemas.findings import AssetOption
 from app.schemas.sweeps import (
     Comparison,
     FindingSummary,
@@ -19,6 +21,7 @@ from app.schemas.sweeps import (
 )
 from app.services import comparison, sweeps, versions
 from shared.db import Asset, ScannerRun, Sweep
+from shared.findings import FindingStatus, Severity
 
 router = APIRouter(prefix="/api/v1")
 SAME_ORIGIN = [Depends(require_same_origin)]
@@ -72,12 +75,13 @@ def load_versions(asset_id: uuid.UUID, user: CurrentUser, db: Database, queue: Q
 def compare_sweeps(
     asset_id: uuid.UUID, base: uuid.UUID, head: uuid.UUID, user: CurrentUser, db: Database
 ) -> Comparison:
-    asset, _ = asset_access(db, user, asset_id)
+    asset, access = asset_access(db, user, asset_id)
     first, second = db.get(Sweep, base), db.get(Sweep, head)
     if first is None or second is None or {first.asset_id, second.asset_id} != {asset.id}:
         raise not_found()
     try:
-        return comparison.compare(db, first, second)
+        editable = {asset.scope_id} if access.can_manage_assets else set()
+        return comparison.compare(db, first, second, editable)
     except comparison.CannotCompare as error:
         raise HTTPException(409, str(error)) from error
 
@@ -120,5 +124,19 @@ def list_hub_sweeps(hub_id: uuid.UUID, user: CurrentUser, db: Database) -> list[
 
 
 @router.get("/hubs/{hub_id}/findings")
-def list_hub_findings(hub_id: uuid.UUID, user: CurrentUser, db: Database) -> list[FindingSummary]:
-    return sweeps.hub_findings(db, user.id, hub_access(db, user, hub_id))
+def list_hub_findings(
+    hub_id: uuid.UUID,
+    user: CurrentUser,
+    db: Database,
+    status: FindingStatus | None = None,
+    severity: Severity | None = None,
+    category: Literal["secrets", "deps", "code"] | None = None,
+    asset_id: uuid.UUID | None = None,
+) -> list[FindingSummary]:
+    access = hub_access(db, user, hub_id)
+    return sweeps.hub_findings(db, user.id, access, status, severity, category, asset_id)
+
+
+@router.get("/hubs/{hub_id}/finding-assets")
+def list_finding_assets(hub_id: uuid.UUID, user: CurrentUser, db: Database) -> list[AssetOption]:
+    return sweeps.finding_assets(db, user.id, hub_access(db, user, hub_id))

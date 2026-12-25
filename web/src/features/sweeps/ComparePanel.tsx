@@ -13,12 +13,12 @@ import { when } from "./SweepRows";
 
 const GROUPS = [
   ["new", "New"],
-  ["fixed", "Fixed"],
+  ["fixed", "No Longer Found"],
   ["unchanged", "Unchanged"],
   ["not_compared", "Not Compared"],
 ] as const;
 
-function Result({ result }: { result: Comparison }) {
+function Result({ result, onChanged }: { result: Comparison; onChanged: () => void }) {
   return (
     <div role="status" className="flex flex-col gap-4">
       <Text as="p">
@@ -32,7 +32,7 @@ function Result({ result }: { result: Comparison }) {
       {GROUPS.filter(([key]) => result[key].length > 0).map(([key, name]) => (
         <div key={key} className="flex flex-col gap-2">
           <Heading level={3}>{name}</Heading>
-          <FindingList findings={result[key]} />
+          <FindingList findings={result[key]} onChanged={onChanged} />
         </div>
       ))}
     </div>
@@ -55,7 +55,6 @@ export function ComparePanel({ assetId, sweeps }: { assetId: string; sweeps: Swe
 
   async function compare() {
     setError(null);
-    setResult(null);
     const query = new URLSearchParams({ base: base ?? "", head: head ?? "" });
     const response = await request<Comparison>(`/api/v1/assets/${assetId}/comparison?${query}`);
     if (response.ok) setResult(response.data);
@@ -67,10 +66,10 @@ export function ComparePanel({ assetId, sweeps }: { assetId: string; sweeps: Swe
       <Heading level={3}>Compare Versions</Heading>
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-full max-w-xs">
-          <Selector label="From" options={options} value={base} onChange={setBase} hasClear />
+          <Selector label="From" options={options} value={base} onChange={(next) => { setBase(next); setResult(null); }} hasClear />
         </div>
         <div className="w-full max-w-xs">
-          <Selector label="To" options={options} value={head} onChange={setHead} hasClear />
+          <Selector label="To" options={options} value={head} onChange={(next) => { setHead(next); setResult(null); }} hasClear />
         </div>
         <Button
           label="Compare"
@@ -80,7 +79,7 @@ export function ComparePanel({ assetId, sweeps }: { assetId: string; sweeps: Swe
         />
       </div>
       {error && <Banner status="error" role="alert" title={error} />}
-      {result && <Result result={result} />}
+      {result && <Result result={result} onChanged={() => void compare()} />}
     </div>
   );
 }

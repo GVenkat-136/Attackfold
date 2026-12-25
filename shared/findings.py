@@ -16,6 +16,15 @@ class Severity(StrEnum):
     INFO = "info"
 
 
+class FindingStatus(StrEnum):
+    """What people decided to do about a finding. Separate from whether it is proven."""
+
+    OPEN = "open"
+    FIXED = "fixed"
+    ACCEPTED_RISK = "accepted_risk"
+    DISMISSED = "dismissed"
+
+
 class ProofStatus(StrEnum):
     CONFIRMED = "confirmed"
     UNCONFIRMED = "unconfirmed"
