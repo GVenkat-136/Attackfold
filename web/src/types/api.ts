@@ -40,6 +40,15 @@ export interface AssetUpdate {
   scan_types: ScanType[];
 }
 
+export interface Comparison {
+  base: SweepSummary;
+  head: SweepSummary;
+  new: FindingSummary[];
+  fixed: FindingSummary[];
+  unchanged: FindingSummary[];
+  not_compared: FindingSummary[];
+}
+
 export interface FindingSummary {
   id: string;
   asset_id: string;
@@ -149,6 +158,7 @@ export interface SweepDetail {
   scope_id: string;
   scope_name: string;
   status: SweepStatus;
+  version: string | null;
   commit: string | null;
   message: string | null;
   created_at: string;
@@ -157,6 +167,10 @@ export interface SweepDetail {
   hub_id: string;
   can_run: boolean;
   findings: FindingSummary[];
+}
+
+export interface SweepRequest {
+  versions: string[];
 }
 
 export type SweepStatus = "queued" | "running" | "finished" | "failed";
@@ -168,6 +182,7 @@ export interface SweepSummary {
   scope_id: string;
   scope_name: string;
   status: SweepStatus;
+  version: string | null;
   commit: string | null;
   message: string | null;
   created_at: string;
@@ -189,3 +204,11 @@ export interface VerificationRequest {
 }
 
 export type VerificationStatus = "unverified" | "checking" | "verified" | "failed";
+
+export interface Versions {
+  branches: string[];
+  tags: string[];
+  listed_at: string | null;
+  is_listing: boolean;
+  error: string | null;
+}

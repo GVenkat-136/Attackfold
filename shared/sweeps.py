@@ -9,11 +9,20 @@ from sqlalchemy import ColumnElement, func
 from shared.db import Sweep, SweepStatus
 
 TASK_NAME = "workers.tasks.sweeps.run_sweep"
+VERSIONS_TASK_NAME = "workers.tasks.versions.list_versions"
+# A list asked for longer ago than this is not coming.
+LISTING_LIFETIME = timedelta(minutes=2)
+# What Git itself refuses in a branch or tag name, plus a leading dash.
+_BAD_VERSION = re.compile(r"^[-/.]|\.\.|@\{|//|[\x00-\x20\x7f~^:?*\[\\]|[/.]$|\.lock$")
 # Only public hosts we know. A connected account is needed before this can widen.
 REPOSITORY_HOSTS = ("github.com", "gitlab.com", "bitbucket.org")
 # A Sweep that has not ended by now never will.
 SWEEP_LIFETIME = timedelta(minutes=30)
 _PATH = re.compile(r"(/[A-Za-z0-9_][A-Za-z0-9_.-]*){2,6}")
+
+
+def valid_version(name: str) -> bool:
+    return 0 < len(name) <= 200 and not _BAD_VERSION.search(name)
 
 
 def clone_url(target: str) -> str | None:

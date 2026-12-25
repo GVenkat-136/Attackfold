@@ -12,10 +12,10 @@ import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useShowHub, useWorkspace } from "../../features/shell/workspace";
 import { FindingList } from "../../features/sweeps/FindingList";
-import { isWaiting, outcome, STATUS_NAMES } from "../../features/sweeps/labels";
+import { isWaiting, outcome, STATUS_NAMES, versionName } from "../../features/sweeps/labels";
 import { when } from "../../features/sweeps/SweepRows";
 import { usePolling } from "../../features/sweeps/usePolling";
-import type { SweepDetail } from "../../types/api";
+import type { SweepDetail, SweepSummary } from "../../types/api";
 
 export function SweepPage() {
   const sweepId = encodeURIComponent(useParams().sweepId ?? "");
@@ -32,8 +32,10 @@ export function SweepPage() {
 
   async function retry() {
     setError(null);
-    const result = await request<SweepDetail>(`/api/v1/assets/${detail.asset_id}/sweeps`, "POST");
-    if (result.ok) void navigate(`/sweeps/${result.data.id}`);
+    const versions = detail.version ? [detail.version] : [];
+    const path = `/api/v1/assets/${detail.asset_id}/sweeps`;
+    const result = await request<SweepSummary[]>(path, "POST", { versions });
+    if (result.ok) void navigate(`/sweeps/${result.data[0]?.id}`);
     else setError(result.message);
   }
 
@@ -49,7 +51,7 @@ export function SweepPage() {
         ]}
         meta={
           <Text color="secondary">
-            {STATUS_NAMES[detail.status]}. Requested {when(detail.created_at)}.
+            {STATUS_NAMES[detail.status]}. {versionName(detail.version)}. Requested {when(detail.created_at)}.
             {detail.commit && ` Commit ${detail.commit.slice(0, 12)}.`}
           </Text>
         }
@@ -79,7 +81,7 @@ export function SweepPage() {
       {detail.status === "finished" && detail.findings.length === 0 && !detail.message && (
         <EmptyState
           title="No Secrets Found"
-          description="Gitleaks found no secrets in the default branch or its history. This does not prove there are none."
+          description="Gitleaks found no secrets in this version or its history. This does not prove there are none."
         />
       )}
       {detail.findings.length > 0 && (

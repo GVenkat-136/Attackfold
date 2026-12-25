@@ -1,31 +1,83 @@
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
 from app.core.permissions import asset_access, hub_access, not_found, require, scope_access
 from app.core.queue import Queue
-from app.schemas.sweeps import FindingSummary, SweepDetail, SweepSummary
-from app.services import sweeps
+from app.schemas.sweeps import (
+    Comparison,
+    FindingSummary,
+    SweepDetail,
+    SweepRequest,
+    SweepSummary,
+    Versions,
+)
+from app.services import comparison, sweeps, versions
 from shared.db import Asset, Sweep
 
 router = APIRouter(prefix="/api/v1")
 SAME_ORIGIN = [Depends(require_same_origin)]
 
 
-@router.post("/assets/{asset_id}/sweeps", status_code=201, dependencies=SAME_ORIGIN)
-def start_sweep(asset_id: uuid.UUID, user: CurrentUser, db: Database, queue: Queue) -> SweepDetail:
-    asset, access = asset_access(db, user, asset_id)
-    require(access.can_manage_assets, "Your role in this Scope is read only.")
+@contextmanager
+def _refusals() -> Iterator[None]:
+    """Turns the reasons a request is refused into responses."""
     try:
-        sweep = sweeps.start_sweep(db, user.id, asset, access, queue)
+        yield
     except sweeps.CannotSweep as error:
         raise HTTPException(409, str(error)) from error
     except sweeps.LimitReached as error:
         raise HTTPException(403, str(error)) from error
     except sweeps.QueueDown as error:
-        raise HTTPException(503, "We could not start the Sweep. Try again shortly.") from error
-    return sweeps.describe_sweep(db, sweep, access)
+        raise HTTPException(503, "We could not reach the workers. Try again shortly.") from error
+
+
+@router.post("/assets/{asset_id}/sweeps", status_code=201, dependencies=SAME_ORIGIN)
+def start_sweeps(
+    asset_id: uuid.UUID,
+    user: CurrentUser,
+    db: Database,
+    queue: Queue,
+    body: SweepRequest | None = None,
+) -> list[SweepSummary]:
+    asset, access = asset_access(db, user, asset_id)
+    require(access.can_manage_assets, "Your role in this Scope is read only.")
+    wanted = body.versions if body else []
+    with _refusals():
+        created = sweeps.start_sweeps(db, user.id, asset, access, queue, wanted)
+    return sweeps.summarise(db, created)
+
+
+@router.get("/assets/{asset_id}/versions")
+def read_versions(asset_id: uuid.UUID, user: CurrentUser, db: Database) -> Versions:
+    asset, _ = asset_access(db, user, asset_id)
+    return versions.describe(db, asset)
+
+
+@router.post("/assets/{asset_id}/versions", status_code=202, dependencies=SAME_ORIGIN)
+def load_versions(asset_id: uuid.UUID, user: CurrentUser, db: Database, queue: Queue) -> Versions:
+    asset, access = asset_access(db, user, asset_id)
+    require(access.can_manage_assets, "Your role in this Scope is read only.")
+    with _refusals():
+        versions.request(db, user.id, asset, queue)
+    return versions.describe(db, asset)
+
+
+@router.get("/assets/{asset_id}/comparison")
+def compare_sweeps(
+    asset_id: uuid.UUID, base: uuid.UUID, head: uuid.UUID, user: CurrentUser, db: Database
+) -> Comparison:
+    asset, _ = asset_access(db, user, asset_id)
+    first, second = db.get(Sweep, base), db.get(Sweep, head)
+    if first is None or second is None or {first.asset_id, second.asset_id} != {asset.id}:
+        raise not_found()
+    try:
+        return comparison.compare(db, first, second)
+    except comparison.CannotCompare as error:
+        raise HTTPException(409, str(error)) from error
 
 
 @router.get("/assets/{asset_id}/sweeps")

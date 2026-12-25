@@ -46,8 +46,9 @@ def add_asset(w: World, **changes: object) -> str:
     return str(created.json()["id"])
 
 
-def start(w: World, asset: str):  # type: ignore[no-untyped-def]
-    return call(w, "POST", f"/api/v1/assets/{asset}/sweeps")
+def start(w: World, asset: str, *versions: str):  # type: ignore[no-untyped-def]
+    body = {"versions": list(versions)} if versions else None
+    return call(w, "POST", f"/api/v1/assets/{asset}/sweeps", body)
 
 
 def finding(number: int = 1, **changes: object) -> dict[str, object]:
@@ -74,8 +75,8 @@ def sandbox(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     state: dict[str, object] = {"findings": [finding(1)], "error": None, "scans": 0}
 
     @contextmanager
-    def fetched(run_id: str, url: str) -> Iterator[docker.Source]:
-        state["url"] = url
+    def fetched(run_id: str, url: str, version: str | None = None) -> Iterator[docker.Source]:
+        state["url"], state["version"] = url, version
         yield docker.Source("volume", "a" * 40)
 
     def scan(run_id: str, image: str, source: docker.Source) -> bytes:
@@ -117,7 +118,7 @@ EXPECTED = {
 @pytest.mark.parametrize("person", EXPECTED)
 def test_permissions_on_every_route(world: World, sandbox: dict[str, object], person: str) -> None:
     asset = add_asset(world)
-    sweep = start(world, asset).json()["id"]
+    sweep = start(world, asset).json()[0]["id"]
     run(world, sweep)
     world.act_as(person)
     responses = [
@@ -136,7 +137,7 @@ def test_permissions_on_every_route(world: World, sandbox: dict[str, object], pe
 def test_a_sweep_is_queued_then_saves_its_findings(
     world: World, queue: FakeQueue, sandbox: dict[str, object]
 ) -> None:
-    created = start(world, add_asset(world)).json()
+    created = start(world, add_asset(world)).json()[0]
     assert created["status"] == "queued"
     assert queue.sent[-1] == ("workers.tasks.sweeps.run_sweep", [created["id"]])
     done = run(world, created["id"])
@@ -152,11 +153,11 @@ def test_the_same_issue_stays_one_finding_and_keeps_its_status(
     world: World, sandbox: dict[str, object]
 ) -> None:
     asset = add_asset(world)
-    run(world, start(world, asset).json()["id"])
+    run(world, start(world, asset).json()[0]["id"])
     world.db.execute(update(Finding).values(status="dismissed"))
     world.db.commit()
     sandbox["findings"] = [finding(1), finding(1), finding(2)]
-    second = run(world, start(world, asset).json()["id"])
+    second = run(world, start(world, asset).json()[0]["id"])
     assert second["finding_count"] == 2
     assert world.db.scalar(select(func.count(Finding.id))) == 2
     assert set(world.db.scalars(select(Finding.status))) == {"dismissed", "open"}
@@ -166,7 +167,7 @@ def test_a_failed_scanner_is_retried_once_and_reported(
     world: World, sandbox: dict[str, object]
 ) -> None:
     sandbox["error"] = "The scanner failed."
-    done = run(world, start(world, add_asset(world)).json()["id"])
+    done = run(world, start(world, add_asset(world)).json()[0]["id"])
     assert (done["status"], done["message"]) == ("failed", "The scanner failed.")
     assert sandbox["scans"] == 2
 
@@ -175,7 +176,7 @@ def test_results_that_do_not_fit_the_format_are_refused(
     world: World, sandbox: dict[str, object]
 ) -> None:
     sandbox["findings"] = [finding(1, severity="urgent")]
-    done = run(world, start(world, add_asset(world)).json()["id"])
+    done = run(world, start(world, add_asset(world)).json()[0]["id"])
     assert done["status"] == "failed" and done["findings"] == []
 
 
@@ -212,7 +213,7 @@ def test_sweeps_at_once_and_per_day_are_limited(world: World) -> None:
 
 
 def test_a_sweep_that_never_ends_is_shown_as_failed(world: World) -> None:
-    sweep = start(world, add_asset(world)).json()["id"]
+    sweep = start(world, add_asset(world)).json()[0]["id"]
     world.db.execute(update(Sweep).values(created_at=datetime.now(UTC) - timedelta(hours=1)))
     world.db.commit()
     shown = world.client.get(f"/api/v1/sweeps/{sweep}").json()
@@ -228,7 +229,7 @@ def test_an_asset_can_be_deleted_only_after_its_sweep_ends(
     world: World, sandbox: dict[str, object]
 ) -> None:
     asset = add_asset(world)
-    sweep = start(world, asset).json()["id"]
+    sweep = start(world, asset).json()[0]["id"]
     # Deleting would free a place under the limit while the scan still ran.
     assert call(world, "DELETE", f"/api/v1/assets/{asset}").status_code == 409
     run(world, sweep)
@@ -237,7 +238,7 @@ def test_an_asset_can_be_deleted_only_after_its_sweep_ends(
 
 
 def test_a_long_wait_does_not_count_against_a_running_sweep(world: World) -> None:
-    sweep = start(world, add_asset(world)).json()["id"]
+    sweep = start(world, add_asset(world)).json()[0]["id"]
     now = datetime.now(UTC)
     world.db.execute(
         update(Sweep).values(

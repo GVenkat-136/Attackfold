@@ -26,7 +26,7 @@ from shared.db import (
     SweepStatus,
     User,
 )
-from shared.sweeps import TASK_NAME, clone_url, is_active, sweep_state
+from shared.sweeps import TASK_NAME, clone_url, is_active, sweep_state, valid_version
 
 SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
 
@@ -43,7 +43,7 @@ class QueueDown(Exception):
     pass
 
 
-def _check_limits(db: Session, user_id: uuid.UUID, hub: Hub, now: datetime) -> None:
+def _check_limits(db: Session, user_id: uuid.UUID, hub: Hub, now: datetime, wanted: int) -> None:
     # Locking the person stops two requests from both taking the last place.
     db.scalars(select(User.id).where(User.id == user_id).with_for_update()).one()
     plan_name = db.scalars(select(Plan.name).where(Plan.id == hub.plan_id)).one()
@@ -61,43 +61,57 @@ def _check_limits(db: Session, user_id: uuid.UUID, hub: Hub, now: datetime) -> N
         )
     )
     upgrade = " Pro allows more." if name == "free" else ""
-    if (running or 0) >= limits["concurrent_sweeps"]:
+    if (running or 0) + wanted > limits["concurrent_sweeps"]:
         raise LimitReached(
             f"Your {name.title()} plan runs {limits['concurrent_sweeps']} Sweeps at a time. "
             f"Wait for one to finish.{upgrade}"
         )
-    if (today or 0) >= limits["sweeps_per_day"]:
+    if (today or 0) + wanted > limits["sweeps_per_day"]:
         raise LimitReached(
             f"Your {name.title()} plan allows {limits['sweeps_per_day']} Sweeps a day.{upgrade}"
         )
 
 
-def start_sweep(
+def check_scannable(asset: Asset) -> None:
+    if asset.kind is not AssetKind.REPOSITORY or ScanType.SECRETS.value not in asset.scan_types:
+        raise CannotSweep("Only repository Assets with Secrets selected can be scanned so far.")
+    if clone_url(asset.target) is None:
+        raise CannotSweep("Only public GitHub, GitLab and Bitbucket repositories can be scanned.")
+
+
+def start_sweeps(
     db: Session,
     user_id: uuid.UUID,
     asset: Asset,
     access: ScopeAccess,
     queue: TaskQueue,
-) -> Sweep:
-    if asset.kind is not AssetKind.REPOSITORY or ScanType.SECRETS.value not in asset.scan_types:
-        raise CannotSweep("Only repository Assets with Secrets selected can be scanned so far.")
-    if clone_url(asset.target) is None:
-        raise CannotSweep("Only public GitHub, GitLab and Bitbucket repositories can be scanned.")
-    _check_limits(db, user_id, access.hub, datetime.now(UTC))
-    sweep = Sweep(asset_id=asset.id, requested_by=user_id, target=asset.target)
-    db.add(sweep)
-    db.flush()
-    detail = {"asset_id": str(asset.id), "target": asset.target}
-    record(db, user_id, "sweep.requested", "sweep", sweep.id, detail)
+    versions: list[str],
+) -> list[Sweep]:
+    """One Sweep for each version asked for, or one for the default branch."""
+    check_scannable(asset)
+    if not all(map(valid_version, versions)):
+        raise CannotSweep("That is not a branch or tag name.")
+    wanted: list[str | None] = list(dict.fromkeys(versions)) or [None]
+    _check_limits(db, user_id, access.hub, datetime.now(UTC), len(wanted))
+    created = []
+    for version in wanted:
+        sweep = Sweep(asset_id=asset.id, requested_by=user_id, target=asset.target, version=version)
+        db.add(sweep)
+        db.flush()
+        detail = {"asset_id": str(asset.id), "target": asset.target, "version": version or ""}
+        record(db, user_id, "sweep.requested", "sweep", sweep.id, detail)
+        created.append(sweep)
     db.commit()
-    try:
-        queue.send(TASK_NAME, [str(sweep.id)])
-    except Exception as error:
-        sweep.status = SweepStatus.FAILED
-        sweep.message = "We could not start the Sweep. Try again shortly."
-        db.commit()
-        raise QueueDown from error
-    return sweep
+    for sweep in created:
+        try:
+            queue.send(TASK_NAME, [str(sweep.id)])
+        except Exception as error:
+            for unsent in created[created.index(sweep) :]:
+                unsent.status = SweepStatus.FAILED
+                unsent.message = "We could not start the Sweep. Try again shortly."
+            db.commit()
+            raise QueueDown from error
+    return created
 
 
 def visible_scope_ids(db: Session, user_id: uuid.UUID, access: HubAccess) -> Select[uuid.UUID]:
@@ -143,6 +157,7 @@ def summarise(db: Session, sweeps: Iterable[Sweep]) -> list[SweepSummary]:
                 scope_id=scope_id,
                 scope_name=scope_name,
                 status=status,
+                version=sweep.version,
                 commit=sweep.commit_sha,
                 message=message,
                 created_at=sweep.created_at,
@@ -202,7 +217,19 @@ def hub_findings(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[Fin
     query = (
         select(Finding, Asset.name)
         .join(Asset, Asset.id == Finding.asset_id)
-        .where(Asset.scope_id.in_(visible_scope_ids(db, user_id, access)))
+        .where(
+            Asset.scope_id.in_(visible_scope_ids(db, user_id, access)),
+            Finding.target == Asset.target,
+        )
+    )
+    return _findings(db, query)
+
+
+def findings_for(db: Session, ids: list[uuid.UUID]) -> list[FindingSummary]:
+    query = (
+        select(Finding, Asset.name)
+        .join(Asset, Asset.id == Finding.asset_id)
+        .where(Finding.id.in_(ids))
     )
     return _findings(db, query)
 

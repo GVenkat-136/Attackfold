@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shared.db.base import Base
@@ -37,6 +37,8 @@ class Sweep(Base):
     status: Mapped[SweepStatus] = mapped_column(_status_type(), default=SweepStatus.QUEUED)
     # The address as it was when the Sweep was requested.
     target: Mapped[str] = mapped_column(String(2048))
+    # The branch or tag asked for. Empty means the default branch.
+    version: Mapped[str | None] = mapped_column(String(200))
     commit_sha: Mapped[str | None] = mapped_column(String(64))
     message: Mapped[str | None] = mapped_column(String(300))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -54,13 +56,17 @@ class ScannerRun(Base):
     status: Mapped[SweepStatus] = mapped_column(_status_type())
     # Masked before it gets here.
     raw: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+    # Not every result was kept, so a missing finding does not mean it is fixed.
+    truncated: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class Finding(Base):
     __tablename__ = "findings"
-    __table_args__ = (UniqueConstraint("asset_id", "fingerprint"),)
+    __table_args__ = (UniqueConstraint("asset_id", "target", "fingerprint"),)
 
     asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"))
+    # The address it was found at. Findings from an old address are not shown.
+    target: Mapped[str] = mapped_column(String(2048))
     scanner: Mapped[str] = mapped_column(String(50))
     rule_id: Mapped[str] = mapped_column(String(200))
     title: Mapped[str] = mapped_column(String(300))

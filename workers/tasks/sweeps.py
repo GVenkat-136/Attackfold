@@ -37,7 +37,11 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
     db.get(Asset, sweep.asset_id, with_for_update=True)
     known = {
         finding.fingerprint: finding
-        for finding in db.scalars(select(Finding).where(Finding.asset_id == sweep.asset_id))
+        for finding in db.scalars(
+            select(Finding).where(
+                Finding.asset_id == sweep.asset_id, Finding.target == sweep.target
+            )
+        )
     }
     seen: set[str] = set()
     for data in findings:
@@ -48,7 +52,11 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
         finding = known.get(data.fingerprint)
         if finding is None:
             finding = Finding(
-                asset_id=sweep.asset_id, scanner=scanner, commit_sha=data.commit, **values
+                asset_id=sweep.asset_id,
+                target=sweep.target,
+                scanner=scanner,
+                commit_sha=data.commit,
+                **values,
             )
             db.add(finding)
         else:
@@ -83,7 +91,7 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
     try:
         if url is None or not manifests:
             raise docker.SandboxError("This Asset cannot be scanned yet.")
-        with docker.fetched_repository(run_id, url) as source:
+        with docker.fetched_repository(run_id, url, sweep.version) as source:
             sweep.commit_sha = source.commit
             failures, notes = [], []
             for manifest in manifests:
@@ -98,6 +106,7 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
                     result = _scan(manifest, run_id, source)
                     run.raw = [record.model_dump() for record in result.raw]
                     save_findings(db, sweep, manifest.name, result.output.findings)
+                    run.truncated = result.output.truncated
                     if result.output.truncated:
                         notes.append("There were too many results. Only the first 5,000 were kept.")
                 except docker.SandboxError as error:

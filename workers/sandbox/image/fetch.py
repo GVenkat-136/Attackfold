@@ -28,23 +28,44 @@ def size_of(path: str) -> int:
     )
 
 
+MAX_NAMES = 500
+
+
+def list_versions(git: list[str], env: dict[str, str], url: str) -> int:
+    done = subprocess.run(
+        [*git, "ls-remote", "--heads", "--tags", "--refs", "--", url],
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        return 4
+    names: dict[str, list[str]] = {"heads": [], "tags": []}
+    for line in done.stdout.decode("utf-8", "replace").splitlines():
+        _, _, ref = line.partition("\t")
+        parts = ref.split("/", 2)
+        if len(parts) == 3 and parts[1] in names and len(names[parts[1]]) < MAX_NAMES:
+            names[parts[1]].append(parts[2])
+    print(json.dumps({"branches": names["heads"], "tags": names["tags"]}))
+    return 0
+
+
 def main() -> int:
-    url = sys.argv[1]
+    mode, url, version = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""
     wait_for_proxy()
     env = {**os.environ, "HOME": "/tmp", "GIT_TERMINAL_PROMPT": "0"}
     git = [
         "git",
-        "-c",
-        "protocol.allow=never",
-        "-c",
-        "protocol.https.allow=always",
-        "-c",
-        "http.followRedirects=false",
-        "-c",
-        "http.proxy=http://proxy:8080",
-    ]
+        "-c", "protocol.allow=never",
+        "-c", "protocol.https.allow=always",
+        "-c", "http.followRedirects=false",
+        "-c", "http.proxy=http://proxy:8080",
+    ]  # fmt: skip
+    if mode == "versions":
+        return list_versions(git, env, url)
+    wanted = ["--branch", version] if version else []
     clone = subprocess.run(
-        [*git, "clone", "--bare", "--single-branch", "--no-tags", "--", url, "/src"],
+        [*git, "clone", "--bare", "--single-branch", "--no-tags", *wanted, "--", url, "/src"],
         env=env,
         capture_output=True,
         check=False,
@@ -54,7 +75,7 @@ def main() -> int:
     if size_of("/src") > MAX_BYTES:
         return 5
     head = subprocess.run(
-        ["git", "-C", "/src", "rev-parse", "--verify", "HEAD"],
+        ["git", "-C", "/src", "rev-parse", "--verify", "HEAD^{commit}"],
         env=env,
         capture_output=True,
         check=False,

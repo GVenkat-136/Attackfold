@@ -25,3 +25,5 @@ export function outcome(sweep: Pick<SweepSummary, "status" | "finding_count">): 
   if (sweep.finding_count === 0) return "No secrets found";
   return sweep.finding_count === 1 ? "1 finding" : `${sweep.finding_count} findings`;
 }
+
+export const versionName = (version: string | null) => version ?? "Default branch";

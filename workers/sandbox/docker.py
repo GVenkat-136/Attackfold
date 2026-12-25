@@ -111,12 +111,10 @@ def _run(name: str, timeout: int, *args: str) -> tuple[int, bytes]:
 
 
 @contextmanager
-def fetched_repository(run_id: str, url: str) -> Iterator[Source]:
-    """Clones through a proxy that only reaches the repository's host."""
-    network, proxy, volume = f"af-net-{run_id}", f"af-proxy-{run_id}", f"af-src-{run_id}"
-    host = urlsplit(url).netloc
+def _only_route_to(run_id: str, host: str) -> Iterator[str]:
+    """A network whose only way out is a proxy that reaches one host."""
+    network, proxy = f"af-net-{run_id}", f"af-proxy-{run_id}"
     try:
-        _must("volume", "create", *_label(), volume)
         # "internal" means no route out, and "isolated" no address on this machine either.
         _must(
             "network", "create", *_label(), "--internal",
@@ -128,20 +126,41 @@ def fetched_repository(run_id: str, url: str) -> Iterator[Source]:
             FETCH_IMAGE, "timeout", str(FETCH_SECONDS + 60), "python", "-I", "/app/proxy.py",
         )  # fmt: skip
         _must("network", "connect", "--alias", "proxy", network, proxy)
-        code, output = _run(
-            f"af-fetch-{run_id}", FETCH_SECONDS,
-            "--network", network, "--ulimit", "fsize=524288000",
-            "--mount", f"type=volume,source={volume},target=/src",
-            FETCH_IMAGE, "timeout", str(FETCH_SECONDS), "python", "-I", "/app/fetch.py", url,
-        )  # fmt: skip
-        if code != 0:
-            raise SandboxError(FETCH_PROBLEMS.get(code, FETCH_PROBLEMS[4]))
-        remove("rm", "--force", proxy)
-        yield Source(volume, json.loads(output)["commit"])
+        yield network
     finally:
         remove("rm", "--force", proxy)
         remove("network", "rm", network)
+
+
+def _fetch(run_id: str, network: str, mounts: list[str], *arguments: str) -> bytes:
+    code, output = _run(
+        f"af-fetch-{run_id}", FETCH_SECONDS,
+        "--network", network, "--ulimit", "fsize=524288000", *mounts,
+        FETCH_IMAGE, "timeout", str(FETCH_SECONDS), "python", "-I", "/app/fetch.py", *arguments,
+    )  # fmt: skip
+    if code != 0:
+        raise SandboxError(FETCH_PROBLEMS.get(code, FETCH_PROBLEMS[4]))
+    return output
+
+
+@contextmanager
+def fetched_repository(run_id: str, url: str, version: str | None = None) -> Iterator[Source]:
+    """Clones one branch or tag into a new volume, which is removed afterwards."""
+    volume = f"af-src-{run_id}"
+    try:
+        _must("volume", "create", *_label(), volume)
+        mounts = ["--mount", f"type=volume,source={volume},target=/src"]
+        with _only_route_to(run_id, urlsplit(url).netloc) as network:
+            output = _fetch(run_id, network, mounts, "clone", url, version or "")
+        yield Source(volume, json.loads(output)["commit"])
+    finally:
         remove("volume", "rm", "--force", volume)
+
+
+def repository_versions(run_id: str, url: str) -> bytes:
+    """The branch and tag names, as JSON. Nothing is downloaded."""
+    with _only_route_to(run_id, urlsplit(url).netloc) as network:
+        return _fetch(run_id, network, [], "versions", url)
 
 
 def run_scanner(run_id: str, image: str, source: Source) -> bytes:

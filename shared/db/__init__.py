@@ -6,6 +6,7 @@ from shared.db.scope import Scope, ScopeMember
 from shared.db.session import LoginSession
 from shared.db.sweep import Finding, ScannerRun, Sweep, SweepFinding, SweepStatus
 from shared.db.user import Identity, User
+from shared.db.versions import VersionList
 
 __all__ = [
     "Asset",
@@ -29,4 +30,5 @@ __all__ = [
     "User",
     "VerificationMethod",
     "VerificationStatus",
+    "VersionList",
 ]

@@ -1,10 +1,24 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.db import SweepStatus
 from shared.findings import ProofStatus, Severity
+
+
+class SweepRequest(BaseModel):
+    """Branches or tags to scan. None means the default branch."""
+
+    versions: list[str] = Field(default_factory=list, max_length=10)
+
+
+class Versions(BaseModel):
+    branches: list[str]
+    tags: list[str]
+    listed_at: datetime | None
+    is_listing: bool
+    error: str | None
 
 
 class SweepSummary(BaseModel):
@@ -14,6 +28,7 @@ class SweepSummary(BaseModel):
     scope_id: uuid.UUID
     scope_name: str
     status: SweepStatus
+    version: str | None
     commit: str | None
     message: str | None
     created_at: datetime
@@ -46,3 +61,15 @@ class SweepDetail(SweepSummary):
     hub_id: uuid.UUID
     can_run: bool
     findings: list[FindingSummary]
+
+
+class Comparison(BaseModel):
+    """What changed from the base Sweep to the head Sweep."""
+
+    base: SweepSummary
+    head: SweepSummary
+    new: list[FindingSummary]
+    fixed: list[FindingSummary]
+    unchanged: list[FindingSummary]
+    # A scanner did not run fully on both, so we cannot say either way.
+    not_compared: list[FindingSummary]
