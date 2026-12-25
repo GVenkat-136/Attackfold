@@ -11,10 +11,10 @@ import { usePolling } from "./usePolling";
 // Git refuses ":" in names, so this can never be a real branch.
 export const DEFAULT_BRANCH = ":default";
 
-type Props = { assetId: string; value: string[]; onChange: (value: string[]) => void };
+type Props = { assetId: string; targetId: string; value: string[]; onChange: (value: string[]) => void };
 
-export function VersionPicker({ assetId, value, onChange }: Props) {
-  const path = `/api/v1/assets/${assetId}/versions`;
+export function VersionPicker({ assetId, targetId, value, onChange }: Props) {
+  const path = `/api/v1/assets/${assetId}/versions?target_id=${targetId}`;
   const versions = useResource<Versions>(path);
   const [error, setError] = useState<string | null>(null);
   const data = versions.result?.ok ? versions.result.data : null;

@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from "react-router";
 
 import { NavIcon } from "./icons";
 import { activeScopeId } from "./navigation";
-import type { OpenRequest } from "./useOpenRequest";
 import { useWorkspace } from "./workspace";
 
 /** Shortcuts to things this person is allowed to create right now. */
@@ -13,10 +12,9 @@ export function QuickActions() {
   const navigate = useNavigate();
   const scope = scopes.find((item) => item.id === activeScopeId(pathname, crumbs));
 
-  const open = (to: string, form: OpenRequest) => void navigate(to, { state: { open: form } });
   const items = [
     ...(scope && scope.role !== "auditor"
-      ? [{ label: `Add Asset to ${scope.name}`, onClick: () => open(`/scopes/${scope.id}`, "asset") }]
+      ? [{ label: `Add Asset to ${scope.name}`, onClick: () => void navigate(`/scopes/${scope.id}/assets/new`) }]
       : []),
     ...(hub && hub.role !== "auditor"
       ? [{ label: "New Scope", onClick: () => void navigate(`/hubs/${hub.id}/scopes/new`) }]

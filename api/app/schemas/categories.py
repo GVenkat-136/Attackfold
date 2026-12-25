@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 
 from shared.capabilities import Approach
-from shared.db import AssetKind, Category, ScanType
+from shared.db import AssetKind, Category, ScanType, TargetType
 
 
 class AssessmentInfo(BaseModel):
@@ -16,4 +16,5 @@ class CategoryInfo(BaseModel):
     category: Category
     # The Asset kind that holds this category's targets today.
     kind: AssetKind
+    target_types: list[TargetType]
     assessments: list[AssessmentInfo]

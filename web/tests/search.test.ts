@@ -6,7 +6,7 @@ import { buildEntries, matching } from "../src/features/search/searchItems.ts";
 const hub = { id: "h1", name: "Acme", role: "auditor" as const, plan: "pro", trial_ends_at: null };
 const scopes = [{ id: "s1", name: "Payments", role: "auditor" as const, criticality: null }];
 const assets = [
-  { id: "a1", name: "Pay API", kind: "api" as const, target: "https://x.test", verification_status: null, environment: null, exposure: null },
+  { id: "a1", name: "Pay API", kind: "api" as const, target: "https://x.test", verification_status: null, environment: null, exposure: null, category: "api" as const, target_count: 1 },
 ];
 const entries = buildEntries(hub, [hub], scopes, assets);
 

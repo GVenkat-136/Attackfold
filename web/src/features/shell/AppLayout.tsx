@@ -12,7 +12,7 @@ import { TopBar } from "./TopBar";
 import { WorkspaceContext } from "./workspace";
 
 // The Scope pages use the whole width, so their two-column form has room.
-const isWide = (pathname: string) => /\/scopes\/[^/]+$/.test(pathname);
+const isWide = (pathname: string) => /\/scopes\/[^/]+$|\/assets(\/[^/]+)?$/.test(pathname);
 
 /** The frame every signed-in page shares. Pages render in the outlet. */
 export function AppLayout({ initial }: { initial: MeResponse }) {

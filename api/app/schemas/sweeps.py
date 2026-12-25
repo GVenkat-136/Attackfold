@@ -11,6 +11,8 @@ class SweepRequest(BaseModel):
     """Branches or tags to scan. None means the default branch."""
 
     versions: list[str] = Field(default_factory=list, max_length=10)
+    # Which repository to scan, when the Asset has several.
+    target_id: uuid.UUID | None = None
 
 
 class Versions(BaseModel):
@@ -25,6 +27,9 @@ class SweepSummary(BaseModel):
     id: uuid.UUID
     asset_id: uuid.UUID
     asset_name: str
+    target_id: uuid.UUID
+    # The address as it was when the Sweep was asked for.
+    target: str
     scope_id: uuid.UUID
     scope_name: str
     status: SweepStatus

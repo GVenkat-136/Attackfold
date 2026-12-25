@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from shared.db import AssetKind, Environment, Exposure, SweepStatus
+from shared.db import AssetKind, Category, Environment, Exposure, SweepStatus
 
 
 class OpenCounts(BaseModel):
@@ -18,6 +18,7 @@ class HubAsset(BaseModel):
     id: uuid.UUID
     name: str
     kind: AssetKind
+    category: Category
     environment: Environment | None
     exposure: Exposure | None
     scope_id: uuid.UUID

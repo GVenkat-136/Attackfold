@@ -6,9 +6,11 @@ from pydantic import BaseModel, Field
 from app.schemas.common import Name
 from shared.db import (
     AssetKind,
+    Category,
     Environment,
     Exposure,
     ScanType,
+    TargetType,
     VerificationMethod,
     VerificationStatus,
 )
@@ -39,6 +41,8 @@ class AssetSummary(BaseModel):
     verification_status: VerificationStatus | None
     environment: Environment | None
     exposure: Exposure | None
+    category: Category
+    target_count: int
 
 
 class Proof(BaseModel):
@@ -50,7 +54,54 @@ class Proof(BaseModel):
     value: str
 
 
+class TargetFields(BaseModel):
+    address: str = Field(min_length=1, max_length=2048)
+    platform: str | None = None
+    # Ignored for repositories.
+    environment: Environment | None = None
+    exposure: Exposure | None = None
+    scan_types: list[ScanType] = Field(max_length=8)
+    verify_secrets: bool = False
+    # The part of the Asset it belongs to, by name. Empty means none.
+    component: str = Field("", max_length=100)
+
+
+class TargetRequest(TargetFields):
+    type: TargetType
+
+
+class TargetDetail(BaseModel):
+    id: uuid.UUID
+    type: TargetType
+    address: str
+    platform: str | None
+    environment: Environment | None
+    exposure: Exposure | None
+    scan_types: list[ScanType]
+    verify_secrets: bool
+    component: str
+    # Null for targets that need no ownership proof.
+    proof: Proof | None
+
+
+class NewAsset(BaseModel):
+    """An Asset by category. It may start with no target at all."""
+
+    category: Category
+    name: Name
+    description: str = Field("", max_length=1000)
+    targets: list[TargetRequest] = Field(default_factory=list, max_length=10)
+
+
+class AssetProfile(BaseModel):
+    name: Name
+    description: str = Field("", max_length=1000)
+    category: Category
+
+
 class AssetDetail(AssetSummary):
+    description: str
+    targets: list[TargetDetail]
     platform: str | None
     scan_types: list[ScanType]
     verify_secrets: bool

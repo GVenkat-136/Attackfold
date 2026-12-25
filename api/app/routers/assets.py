@@ -5,17 +5,27 @@ from contextlib import contextmanager
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
-from app.core.permissions import ScopeAccess, asset_access, require, scope_access
+from app.core.permissions import (
+    ScopeAccess,
+    asset_access,
+    require,
+    scope_access,
+    target_access,
+)
 from app.core.queue import Queue
 from app.schemas.assets import (
     AssetCreate,
     AssetDetail,
+    AssetProfile,
     AssetSummary,
     AssetUpdate,
+    NewAsset,
+    TargetFields,
+    TargetRequest,
     VerificationRequest,
 )
-from app.services import assets
-from shared.db import Asset
+from app.services import assets, targets
+from shared.db import Asset, Target
 
 router = APIRouter(prefix="/api/v1")
 SAME_ORIGIN = [Depends(require_same_origin)]
@@ -35,6 +45,10 @@ def asset_errors() -> Iterator[None]:
         raise HTTPException(429, str(error)) from error
     except assets.NoProofNeeded as error:
         raise HTTPException(409, "This kind of Asset needs no ownership proof.") from error
+    except assets.Duplicate as error:
+        raise HTTPException(409, "This Asset already has that target.") from error
+    except targets.Refused as error:
+        raise HTTPException(409, str(error)) from error
     except assets.QueueDown as error:
         raise HTTPException(503, "We could not start the check. Try again shortly.") from error
 
@@ -63,12 +77,12 @@ def create_asset(
     access = scope_access(db, user, scope_id)
     require_manage(access)
     with asset_errors():
-        return assets.describe(assets.create_asset(db, user.id, access, body), access)
+        return assets.describe(db, assets.create_asset(db, user.id, access, body), access)
 
 
 @router.get("/assets/{asset_id}")
 def read_asset(asset_id: uuid.UUID, user: CurrentUser, db: Database) -> AssetDetail:
-    return assets.describe(*asset_access(db, user, asset_id))
+    return assets.describe(db, *asset_access(db, user, asset_id))
 
 
 @router.patch("/assets/{asset_id}", dependencies=SAME_ORIGIN)
@@ -78,7 +92,7 @@ def update_asset(
     asset, access = managed_asset(db, user, asset_id)
     with asset_errors():
         assets.update_asset(db, user.id, asset, body)
-    return assets.describe(asset, access)
+    return assets.describe(db, asset, access)
 
 
 @router.delete("/assets/{asset_id}", status_code=204, dependencies=SAME_ORIGIN)
@@ -101,5 +115,75 @@ def verify_asset(
 ) -> AssetDetail:
     asset, access = managed_asset(db, user, asset_id)
     with asset_errors():
-        assets.request_verification(db, user.id, asset, body.method, queue)
-    return assets.describe(asset, access)
+        assets.request_verification(db, user.id, asset, asset.primary, body.method, queue)
+    return assets.describe(db, asset, access)
+
+
+@router.post("/scopes/{scope_id}/assets/setup", status_code=201, dependencies=SAME_ORIGIN)
+def set_up_asset(
+    scope_id: uuid.UUID, body: NewAsset, user: CurrentUser, db: Database
+) -> AssetDetail:
+    access = scope_access(db, user, scope_id)
+    require_manage(access)
+    with asset_errors():
+        return assets.describe(db, targets.create(db, user.id, access, body), access)
+
+
+@router.patch("/assets/{asset_id}/profile", dependencies=SAME_ORIGIN)
+def update_profile(
+    asset_id: uuid.UUID, body: AssetProfile, user: CurrentUser, db: Database
+) -> AssetDetail:
+    asset, access = managed_asset(db, user, asset_id)
+    with asset_errors():
+        targets.edit_profile(db, user.id, asset, body)
+    return assets.describe(db, asset, access)
+
+
+@router.post("/assets/{asset_id}/targets", status_code=201, dependencies=SAME_ORIGIN)
+def add_target(
+    asset_id: uuid.UUID, body: TargetRequest, user: CurrentUser, db: Database
+) -> AssetDetail:
+    asset, access = managed_asset(db, user, asset_id)
+    with asset_errors():
+        targets.add(db, user.id, access, asset, body)
+    return assets.describe(db, asset, access)
+
+
+def managed_target(
+    db: Database, user: CurrentUser, target_id: uuid.UUID
+) -> tuple[Target, Asset, ScopeAccess]:
+    target, asset, access = target_access(db, user, target_id)
+    require_manage(access)
+    return target, asset, access
+
+
+@router.patch("/targets/{target_id}", dependencies=SAME_ORIGIN)
+def update_target(
+    target_id: uuid.UUID, body: TargetFields, user: CurrentUser, db: Database
+) -> AssetDetail:
+    target, asset, access = managed_target(db, user, target_id)
+    with asset_errors():
+        targets.change(db, user.id, asset, target, body)
+    return assets.describe(db, asset, access)
+
+
+@router.delete("/targets/{target_id}", dependencies=SAME_ORIGIN)
+def delete_target(target_id: uuid.UUID, user: CurrentUser, db: Database) -> AssetDetail:
+    target, asset, access = managed_target(db, user, target_id)
+    with asset_errors():
+        targets.remove(db, user.id, asset, target)
+    return assets.describe(db, asset, access)
+
+
+@router.post("/targets/{target_id}/verification", status_code=202, dependencies=SAME_ORIGIN)
+def verify_target(
+    target_id: uuid.UUID,
+    body: VerificationRequest,
+    user: CurrentUser,
+    db: Database,
+    queue: Queue,
+) -> AssetDetail:
+    target, asset, access = managed_target(db, user, target_id)
+    with asset_errors():
+        assets.request_verification(db, user.id, asset, target, body.method, queue)
+    return assets.describe(db, asset, access)

@@ -51,6 +51,8 @@ def _public_hostname(host: str) -> str:
         len(host) > 253
         or len(labels) < 2
         or labels[-1].isdigit()
+        # "0x7f.0x0.0x0.0x1" is an IP address written another way.
+        or labels[-1].startswith("0x")
         or host.endswith(PRIVATE_SUFFIXES)
         or not all(HOST_LABEL.fullmatch(label) for label in labels)
     ):

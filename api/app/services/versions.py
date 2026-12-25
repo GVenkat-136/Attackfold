@@ -8,15 +8,14 @@ from app.core.queue import TaskQueue
 from app.schemas.sweeps import Versions
 from app.services.audit import record
 from app.services.sweeps import LimitReached, QueueDown, check_scannable
-from shared.db import Asset, AuditLog, VersionList
+from shared.db import Asset, AuditLog, Target, VersionList
 from shared.sweeps import LISTING_LIFETIME, VERSIONS_TASK_NAME
 
 SECONDS_BETWEEN = 30
 LISTINGS_PER_DAY = 100
 
 
-def describe(db: Session, asset: Asset) -> Versions:
-    target = asset.primary
+def describe(db: Session, target: Target) -> Versions:
     listing = db.scalar(select(VersionList).where(VersionList.target_id == target.id))
     if listing is None or listing.target != target.address:
         return Versions(branches=[], tags=[], listed_at=None, is_listing=False, error=None)
@@ -31,14 +30,15 @@ def describe(db: Session, asset: Asset) -> Versions:
     )
 
 
-def request(db: Session, user_id: uuid.UUID, asset: Asset, queue: TaskQueue) -> None:
+def request(
+    db: Session, user_id: uuid.UUID, asset: Asset, target: Target, queue: TaskQueue
+) -> None:
     """Asks a worker to read the branch and tag names from the repository host."""
-    check_scannable(asset)
+    check_scannable(target)
     # The Asset lock stops two requests from both starting one.
     db.get(Asset, asset.id, with_for_update=True)
-    db.refresh(asset.primary)  # The address may have changed since it was loaded.
+    db.refresh(target)  # The address may have changed since it was loaded.
     now = datetime.now(UTC)
-    target = asset.primary
     listing = db.scalar(select(VersionList).where(VersionList.target_id == target.id))
     if listing and now - listing.requested_at < timedelta(seconds=SECONDS_BETWEEN):
         raise LimitReached("Wait a moment before loading the list again.")
@@ -62,7 +62,7 @@ def request(db: Session, user_id: uuid.UUID, asset: Asset, queue: TaskQueue) -> 
     record(db, user_id, "versions.requested", "asset", asset.id, {"target": target.address})
     db.commit()
     try:
-        queue.send(VERSIONS_TASK_NAME, [str(asset.id)])
+        queue.send(VERSIONS_TASK_NAME, [str(target.id)])
     except Exception as error:
         listing.listed_at = datetime.now(UTC)
         listing.error = "We could not read the branches and tags. Try again shortly."

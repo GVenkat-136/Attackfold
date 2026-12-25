@@ -52,23 +52,34 @@ def start_sweeps(
     require(access.can_manage_assets, "Your role in this Scope is read only.")
     wanted = body.versions if body else []
     with _refusals():
-        created = sweeps.start_sweeps(db, user.id, asset, access, queue, wanted)
+        target_id = body.target_id if body else None
+        created = sweeps.start_sweeps(db, user.id, asset, access, queue, wanted, target_id)
     return sweeps.summarise(db, created)
 
 
 @router.get("/assets/{asset_id}/versions")
-def read_versions(asset_id: uuid.UUID, user: CurrentUser, db: Database) -> Versions:
+def read_versions(
+    asset_id: uuid.UUID, user: CurrentUser, db: Database, target_id: uuid.UUID | None = None
+) -> Versions:
     asset, _ = asset_access(db, user, asset_id)
-    return versions.describe(db, asset)
+    with _refusals():
+        return versions.describe(db, sweeps.scan_target(asset, target_id))
 
 
 @router.post("/assets/{asset_id}/versions", status_code=202, dependencies=SAME_ORIGIN)
-def load_versions(asset_id: uuid.UUID, user: CurrentUser, db: Database, queue: Queue) -> Versions:
+def load_versions(
+    asset_id: uuid.UUID,
+    user: CurrentUser,
+    db: Database,
+    queue: Queue,
+    target_id: uuid.UUID | None = None,
+) -> Versions:
     asset, access = asset_access(db, user, asset_id)
     require(access.can_manage_assets, "Your role in this Scope is read only.")
     with _refusals():
-        versions.request(db, user.id, asset, queue)
-    return versions.describe(db, asset)
+        target = sweeps.scan_target(asset, target_id)
+        versions.request(db, user.id, asset, target, queue)
+    return versions.describe(db, target)
 
 
 @router.get("/assets/{asset_id}/comparison")
@@ -87,9 +98,11 @@ def compare_sweeps(
 
 
 @router.get("/assets/{asset_id}/sweeps")
-def list_asset_sweeps(asset_id: uuid.UUID, user: CurrentUser, db: Database) -> list[SweepSummary]:
+def list_asset_sweeps(
+    asset_id: uuid.UUID, user: CurrentUser, db: Database, target_id: uuid.UUID | None = None
+) -> list[SweepSummary]:
     asset, _ = asset_access(db, user, asset_id)
-    return sweeps.asset_sweeps(db, asset.id)
+    return sweeps.asset_sweeps(db, asset.id, target_id)
 
 
 @router.get("/sweeps/{sweep_id}")

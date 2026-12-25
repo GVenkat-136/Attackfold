@@ -15,11 +15,11 @@ import { SweepRows } from "./SweepRows";
 import { usePolling } from "./usePolling";
 import { DEFAULT_BRANCH, VersionPicker } from "./VersionPicker";
 
-type Props = { assetId: string; canRun: boolean; onSweepEnd: () => void };
+type Props = { assetId: string; targetId: string; canRun: boolean; onSweepEnd: () => void };
 
-export function SweepPanel({ assetId, canRun, onSweepEnd }: Props) {
+export function SweepPanel({ assetId, targetId, canRun, onSweepEnd }: Props) {
   const path = `/api/v1/assets/${assetId}/sweeps`;
-  const sweeps = useResource<SweepSummary[]>(path);
+  const sweeps = useResource<SweepSummary[]>(`${path}?target_id=${targetId}`);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export function SweepPanel({ assetId, canRun, onSweepEnd }: Props) {
     ];
     let started: SweepSummary[] = [];
     for (const wanted of runs) {
-      const result = await request<SweepSummary[]>(path, "POST", { versions: wanted });
+      const result = await request<SweepSummary[]>(path, "POST", { versions: wanted, target_id: targetId });
       if (!result.ok) {
         setError(result.message);
         break;
@@ -77,10 +77,10 @@ export function SweepPanel({ assetId, canRun, onSweepEnd }: Props) {
         )}
       </div>
       <Text as="p" color="secondary">
-        A Sweep checks one branch or tag with the scans selected on this Asset. GitHub,
+        A Sweep checks one branch or tag with the scans selected on this repository. GitHub,
         GitLab and Bitbucket repositories work. Private ones need a connected GitHub account.
       </Text>
-      {canRun && <VersionPicker assetId={assetId} value={versions} onChange={setVersions} />}
+      {canRun && <VersionPicker assetId={assetId} targetId={targetId} value={versions} onChange={setVersions} />}
       {error && <Banner status="error" role="alert" title={error} />}
       {list.length === 0 ? (
         <Text as="p">Not scanned yet.</Text>

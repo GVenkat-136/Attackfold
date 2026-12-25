@@ -26,6 +26,7 @@ from shared.db import (
     SweepFinding,
     SweepStatus,
     Target,
+    TargetType,
     User,
 )
 from shared.findings import FindingStatus, Severity
@@ -76,8 +77,23 @@ def _check_limits(db: Session, user_id: uuid.UUID, hub: Hub, now: datetime, want
         )
 
 
-def check_scannable(asset: Asset) -> None:
-    target = asset.primary
+def scan_target(asset: Asset, target_id: uuid.UUID | None = None) -> Target:
+    """The repository asked for, or the Asset's first one."""
+    if target_id is not None:
+        found = next((target for target in asset.targets if target.id == target_id), None)
+    else:
+        primary = asset.primary
+        found = next(
+            (target for target in asset.targets if target.type is TargetType.REPOSITORY), primary
+        )
+        if primary is not None and primary.type is TargetType.REPOSITORY:
+            found = primary
+    if found is None:
+        raise CannotSweep("Add a repository to this Asset to scan it.")
+    return found
+
+
+def check_scannable(target: Target) -> None:
     if not scanners_for(target.type.value, target.scan_types):
         raise CannotSweep("There is no scanner yet for the scan types of this Asset.")
     if clone_url(target.address) is None:
@@ -91,10 +107,11 @@ def start_sweeps(
     access: ScopeAccess,
     queue: TaskQueue,
     versions: list[str],
+    target_id: uuid.UUID | None = None,
 ) -> list[Sweep]:
     """One Sweep for each version asked for, or one for the default branch."""
-    check_scannable(asset)
-    target = asset.primary
+    target = scan_target(asset, target_id)
+    check_scannable(target)
     if not all(map(valid_version, versions)):
         raise CannotSweep("That is not a branch or tag name.")
     wanted: list[str | None] = list(dict.fromkeys(versions)) or [None]
@@ -167,6 +184,8 @@ def summarise(db: Session, sweeps: Iterable[Sweep]) -> list[SweepSummary]:
                 id=sweep.id,
                 asset_id=sweep.asset_id,
                 asset_name=asset_name,
+                target_id=sweep.target_id,
+                target=sweep.target,
                 scope_id=scope_id,
                 scope_name=scope_name,
                 status=status,
@@ -181,8 +200,12 @@ def summarise(db: Session, sweeps: Iterable[Sweep]) -> list[SweepSummary]:
     return result
 
 
-def asset_sweeps(db: Session, asset_id: uuid.UUID) -> list[SweepSummary]:
+def asset_sweeps(
+    db: Session, asset_id: uuid.UUID, target_id: uuid.UUID | None = None
+) -> list[SweepSummary]:
     query = select(Sweep).where(Sweep.asset_id == asset_id).order_by(Sweep.created_at.desc())
+    if target_id:
+        query = query.where(Sweep.target_id == target_id)
     return summarise(db, db.scalars(query.limit(20)))
 
 

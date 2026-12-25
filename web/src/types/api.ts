@@ -41,6 +41,10 @@ export interface AssetDetail {
   verification_status: VerificationStatus | null;
   environment: Environment | null;
   exposure: Exposure | null;
+  category: Category;
+  target_count: number;
+  description: string;
+  targets: TargetDetail[];
   platform: string | null;
   scan_types: ScanType[];
   verify_secrets: boolean;
@@ -58,6 +62,12 @@ export interface AssetOption {
   name: string;
 }
 
+export interface AssetProfile {
+  name: string;
+  description: string;
+  category: Category;
+}
+
 export interface AssetSummary {
   id: string;
   name: string;
@@ -66,6 +76,8 @@ export interface AssetSummary {
   verification_status: VerificationStatus | null;
   environment: Environment | null;
   exposure: Exposure | null;
+  category: Category;
+  target_count: number;
 }
 
 export interface AssetUpdate {
@@ -83,6 +95,7 @@ export type Category = "web_application" | "api" | "mobile_application" | "infra
 export interface CategoryInfo {
   category: Category;
   kind: AssetKind;
+  target_types: TargetType[];
   assessments: AssessmentInfo[];
 }
 
@@ -176,6 +189,7 @@ export interface HubAsset {
   id: string;
   name: string;
   kind: AssetKind;
+  category: Category;
   environment: Environment | null;
   exposure: Exposure | null;
   scope_id: string;
@@ -213,6 +227,13 @@ export interface MeResponse {
 
 export interface NameRequest {
   name: string;
+}
+
+export interface NewAsset {
+  category: Category;
+  name: string;
+  description: string;
+  targets: TargetRequest[];
 }
 
 export interface OpenCounts {
@@ -324,6 +345,8 @@ export interface SweepDetail {
   id: string;
   asset_id: string;
   asset_name: string;
+  target_id: string;
+  target: string;
   scope_id: string;
   scope_name: string;
   status: SweepStatus;
@@ -344,6 +367,7 @@ export interface SweepDetail {
 
 export interface SweepRequest {
   versions: string[];
+  target_id: string | null;
 }
 
 export type SweepStatus = "queued" | "running" | "finished" | "failed";
@@ -352,6 +376,8 @@ export interface SweepSummary {
   id: string;
   asset_id: string;
   asset_name: string;
+  target_id: string;
+  target: string;
   scope_id: string;
   scope_name: string;
   status: SweepStatus;
@@ -362,6 +388,42 @@ export interface SweepSummary {
   finished_at: string | null;
   finding_count: number;
 }
+
+export interface TargetDetail {
+  id: string;
+  type: TargetType;
+  address: string;
+  platform: string | null;
+  environment: Environment | null;
+  exposure: Exposure | null;
+  scan_types: ScanType[];
+  verify_secrets: boolean;
+  component: string;
+  proof: Proof | null;
+}
+
+export interface TargetFields {
+  address: string;
+  platform: string | null;
+  environment: Environment | null;
+  exposure: Exposure | null;
+  scan_types: ScanType[];
+  verify_secrets: boolean;
+  component: string;
+}
+
+export interface TargetRequest {
+  address: string;
+  platform: string | null;
+  environment: Environment | null;
+  exposure: Exposure | null;
+  scan_types: ScanType[];
+  verify_secrets: boolean;
+  component: string;
+  type: TargetType;
+}
+
+export type TargetType = "repository" | "web" | "api" | "mobile_build" | "cloud_account" | "network" | "image" | "ai_endpoint";
 
 export interface UserSummary {
   id: string;

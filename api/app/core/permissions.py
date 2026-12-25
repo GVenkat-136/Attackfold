@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from shared.db import Asset, Hub, HubMember, Role, Scope, ScopeMember, User
+from shared.db import Asset, Hub, HubMember, Role, Scope, ScopeMember, Target, User
 
 
 def not_found() -> HTTPException:
@@ -95,6 +95,16 @@ def asset_access(db: Session, user: User, asset_id: uuid.UUID) -> tuple[Asset, S
     if asset is None:
         raise not_found()
     return asset, scope_access(db, user, asset.scope_id)
+
+
+def target_access(
+    db: Session, user: User, target_id: uuid.UUID
+) -> tuple[Target, Asset, ScopeAccess]:
+    target = db.get(Target, target_id)
+    if target is None:
+        raise not_found()
+    asset, access = asset_access(db, user, target.asset_id)
+    return target, asset, access
 
 
 def require(allowed: bool, message: str) -> None:

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from celery.exceptions import SoftTimeLimitExceeded
 from sqlalchemy.orm import Session
 
-from shared.db import Asset, AuditLog, Target, VerificationMethod, VerificationStatus
+from shared.db import Asset, AuditLog, Scope, Target, VerificationMethod, VerificationStatus
 from shared.verification import TASK_NAME, host_of
 from workers.app import app
 from workers.database import get_engine
@@ -24,16 +24,17 @@ def _is_current(target: Target, address: str, requested_at: datetime) -> bool:
 
 def run_verification(
     db: Session,
-    asset_id: uuid.UUID,
+    target_id: uuid.UUID,
     actor_id: uuid.UUID,
     method: VerificationMethod,
     address: str,
     requested_at: datetime,
 ) -> None:
-    asset = db.get(Asset, asset_id)
-    if asset is None or not _is_current(asset.primary, address, requested_at):
+    target = db.get(Target, target_id)
+    if target is None or not _is_current(target, address, requested_at):
         return
-    token = asset.primary.verification_token
+    token = target.verification_token
+    asset_id = target.asset_id
     db.rollback()  # Hold no transaction open while waiting on the network.
     try:
         problem = check_ownership(method, host_of(address), token)
@@ -41,10 +42,9 @@ def run_verification(
         problem = TOOK_TOO_LONG
     # The Asset first, then its target: the API takes them in the same order.
     asset = db.get(Asset, asset_id, with_for_update=True)
-    if asset is None:
+    target = db.get(Target, target_id, with_for_update=True, populate_existing=True)
+    if asset is None or target is None:
         return
-    target = asset.primary
-    db.refresh(target, with_for_update=True)
     if not _is_current(target, address, requested_at) or target.verification_token != token:
         return
     target.verification_message = problem
@@ -52,13 +52,16 @@ def run_verification(
         target.verification_status = VerificationStatus.VERIFIED
         target.verified_at = datetime.now(UTC)
         target.verified_target = address
+        scope = db.get_one(Scope, asset.scope_id)
         db.add(
             AuditLog(
+                hub_id=scope.hub_id,
+                scope_id=scope.id,
                 actor_id=actor_id,
                 action="asset.verified",
                 target_type="asset",
                 target_id=asset.id,
-                detail={"method": method.value, "target": address},
+                detail={"method": method.value, "target": address, "name": asset.name},
             )
         )
     else:
@@ -71,11 +74,13 @@ def run_verification(
 @app.task(  # type: ignore[untyped-decorator]
     name=TASK_NAME, soft_time_limit=15, time_limit=20, ignore_result=True
 )
-def verify_asset(asset_id: str, actor_id: str, method: str, target: str, requested_at: str) -> None:
+def verify_asset(
+    target_id: str, actor_id: str, method: str, target: str, requested_at: str
+) -> None:
     with Session(get_engine()) as db:
         run_verification(
             db,
-            uuid.UUID(asset_id),
+            uuid.UUID(target_id),
             uuid.UUID(actor_id),
             VerificationMethod(method),
             target,

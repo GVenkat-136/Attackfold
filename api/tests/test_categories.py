@@ -18,16 +18,19 @@ def test_all_six_categories_are_listed(world: World) -> None:  # noqa: F811
 def test_only_what_a_scanner_supports_is_available(world: World) -> None:  # noqa: F811
     listed = {item["category"]: item["assessments"] for item in call(world, "GET", URL).json()}
     available = {
-        (category, item["scan_type"])
+        (category, item["scan_type"], item["approach"])
         for category, assessments in listed.items()
         for item in assessments
         if item["available"]
     }
-    # Only repositories can be scanned today.
+    # Only repositories can be scanned today, in any category that lists source code.
     scanned = {kind for manifest in manifests() for kind in manifest.asset_kinds}
     assert scanned == {"repository"}
+    with_code = ("web_application", "api", "mobile_application", "ai_application", "code_project")
     assert available == {
-        ("code_project", scan) for scan in ("code", "secrets", "dependencies", "containers_sbom")
+        (category, scan, "source")
+        for category in with_code
+        for scan in ("code", "secrets", "dependencies", "containers_sbom")
     }
 
 

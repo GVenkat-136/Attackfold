@@ -15,8 +15,12 @@ from pydantic import BaseModel
 from app.schemas.assets import (
     AssetCreate,
     AssetDetail,
+    AssetProfile,
     AssetSummary,
     AssetUpdate,
+    NewAsset,
+    TargetFields,
+    TargetRequest,
     VerificationRequest,
 )
 from app.schemas.auth import MeResponse
@@ -56,6 +60,10 @@ MODELS: list[type[BaseModel]] = [
     MeResponse,
     NameRequest,
     CategoryInfo,
+    NewAsset,
+    AssetProfile,
+    TargetFields,
+    TargetRequest,
     HubDetail,
     PersonSummary,
     ScopeSummary,

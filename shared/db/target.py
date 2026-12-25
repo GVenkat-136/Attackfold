@@ -1,6 +1,6 @@
 """What can be assessed. One Asset holds one or more targets, grouped by component.
 
-Today each Asset has one, its primary target, which shares the Asset's id.
+An Asset's first target shares its id, which the API's older fields rely on.
 """
 
 import uuid

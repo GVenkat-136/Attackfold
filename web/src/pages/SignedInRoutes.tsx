@@ -23,6 +23,7 @@ import { MembersPage } from "./hub/MembersPage";
 import { NewHubPage } from "./hub/NewHubPage";
 import { PlanPage } from "./hub/PlanPage";
 import { NotFoundPage } from "./NotFoundPage";
+import { NewAssetPage } from "./scope/NewAssetPage";
 import { NewScopePage } from "./scope/NewScopePage";
 import { ScopeMembersPage } from "./scope/ScopeMembersPage";
 import { ScopePage } from "./scope/ScopePage";
@@ -47,6 +48,7 @@ export function SignedInRoutes({ initial }: { initial: MeResponse }) {
             <Route path="hubs/new" element={<NewHubPage />} />
             <Route path="hubs/:hubId" element={<HubPage />} />
             <Route path="hubs/:hubId/scopes/new" element={<NewScopePage />} />
+            <Route path="scopes/:scopeId/assets/new" element={<NewAssetPage />} />
             <Route path="hubs/:hubId/members" element={<MembersPage />} />
             <Route path="hubs/:hubId/plan" element={<PlanPage />} />
             <Route path="hubs/:hubId/integrations" element={<IntegrationsPage />} />

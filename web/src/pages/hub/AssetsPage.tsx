@@ -4,7 +4,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { useParams } from "react-router";
 
 import { useResource } from "../../features/api/useResource";
-import { KIND_NAMES, placeText } from "../../features/assets/assetOptions";
+import { placeText } from "../../features/assets/assetOptions";
+import { CATEGORY_NAMES } from "../../features/assets/targetOptions";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useWorkspace } from "../../features/shell/workspace";
@@ -62,7 +63,7 @@ export function AssetsPage() {
               <div className="flex min-w-0 flex-col">
                 <Link href={`/assets/${asset.id}`}>{asset.name}</Link>
                 <Text type="supporting" color="secondary">
-                  {KIND_NAMES[asset.kind]} in {asset.scope_name}
+                  {CATEGORY_NAMES[asset.category]} in {asset.scope_name}
                   {placeText(asset) && `. ${placeText(asset)}`}
                 </Text>
               </div>

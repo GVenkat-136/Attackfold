@@ -247,6 +247,7 @@ def test_an_older_check_cannot_overwrite_a_newer_one(
 def test_an_edit_reads_the_latest_row_so_no_proof_moves_to_a_new_target(world: World) -> None:
     asset_id = add(world).json()["id"]
     stale = world.db.get_one(Asset, uuid.UUID(asset_id))
+    assert stale.primary is not None
     assert stale.primary.verification_status is VerificationStatus.UNVERIFIED
     # A check succeeds after the edit has already loaded the Asset.
     with Session(world.db.get_bind()) as other:

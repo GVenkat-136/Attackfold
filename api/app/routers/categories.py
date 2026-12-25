@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from app.auth.dependencies import CurrentUser
 from app.schemas.categories import AssessmentInfo, CategoryInfo
-from shared.capabilities import CATALOGUE, KIND_OF_CATEGORY, is_available
+from shared.capabilities import CATALOGUE, KIND_OF_CATEGORY, TARGET_TYPES, is_available
 
 router = APIRouter(prefix="/api/v1")
 
@@ -14,6 +14,7 @@ def list_categories(user: CurrentUser) -> list[CategoryInfo]:
         CategoryInfo(
             category=category,
             kind=KIND_OF_CATEGORY[category],
+            target_types=list(TARGET_TYPES[category]),
             assessments=[
                 AssessmentInfo(
                     name=item.name,

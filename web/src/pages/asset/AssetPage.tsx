@@ -8,15 +8,13 @@ import { useNavigate, useParams } from "react-router";
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
 import { AssetFindings } from "../../features/assets/AssetFindings";
-import { AssetForm } from "../../features/assets/AssetForm";
-import { KIND_NAMES, placeText, PLATFORM_OPTIONS, SCAN_NAMES } from "../../features/assets/assetOptions";
-import { ProofPanel } from "../../features/assets/ProofPanel";
-import { SCANNABLE } from "../../features/sweeps/labels";
-import { SweepPanel } from "../../features/sweeps/SweepPanel";
+import { ProfileForm } from "../../features/assets/ProfileForm";
+import { TargetSection } from "../../features/assets/TargetSection";
+import { CATEGORY_NAMES } from "../../features/assets/targetOptions";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useShowHub, useWorkspace } from "../../features/shell/workspace";
-import type { AssetCreate, AssetDetail } from "../../types/api";
+import type { AssetDetail } from "../../types/api";
 
 export function AssetPage() {
   const assetId = encodeURIComponent(useParams().assetId ?? "");
@@ -34,16 +32,6 @@ export function AssetPage() {
   if (!asset.result) return <Loading />;
   if (!asset.result.ok) return <LoadError {...asset.result} onRetry={() => void asset.reload()} />;
   const detail = asset.result.data;
-  const platform = PLATFORM_OPTIONS[detail.kind]?.find((o) => o.value === detail.platform)?.label;
-
-  async function save({ name, target, platform, scan_types, verify_secrets, environment, exposure }: AssetCreate) {
-    const body = { name, target, platform, scan_types, verify_secrets, environment, exposure };
-    const result = await request(`/api/v1/assets/${assetId}`, "PATCH", body);
-    if (!result.ok) return result.message;
-    await asset.reload();
-    setEditing(false);
-    return null;
-  }
 
   async function remove() {
     const result = await request(`/api/v1/assets/${assetId}`, "DELETE");
@@ -66,16 +54,8 @@ export function AssetPage() {
         ]}
         meta={
           <>
-            <Text color="secondary">
-              {KIND_NAMES[detail.kind]}
-              {platform && `, ${platform}`}
-              {placeText(detail) && `. ${placeText(detail)}`}
-            </Text>
-            <Text wordBreak="break-all">{detail.target}</Text>
-            <Text color="secondary">
-              Scan types: {detail.scan_types.map((type) => SCAN_NAMES[type]).join(", ")}.
-              {detail.verify_secrets && " Live secret checks are on."}
-            </Text>
+            <Text color="secondary">{CATEGORY_NAMES[detail.category]}</Text>
+            {detail.description && <Text wordBreak="break-word">{detail.description}</Text>}
           </>
         }
         actions={
@@ -90,27 +70,18 @@ export function AssetPage() {
       />
       {error && <Banner status="error" role="alert" title={error} />}
       {isEditing && (
-        <AssetForm initial={detail} action="Save Asset" onSave={save} onCancel={() => setEditing(false)} />
-      )}
-      {detail.kind !== "repository" && !isEditing && (
-        <Banner
-          status="info"
-          title="Scanning is not available yet for this Asset"
-          description="Nothing has been scanned. An empty result does not mean it is safe."
+        <ProfileForm
+          asset={detail}
+          onSaved={async () => {
+            await asset.reload();
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
         />
       )}
-      {detail.proof && !isEditing && (
-        <ProofPanel assetId={detail.id} proof={detail.proof} canManage={detail.can_manage} onChange={asset.reload} />
-      )}
-      {detail.kind === "repository" && detail.scan_types.some((type) => SCANNABLE.includes(type)) && !isEditing && (
-        <>
-          <SweepPanel
-            assetId={detail.id}
-            canRun={detail.can_manage}
-            onSweepEnd={() => setSwept((count) => count + 1)}
-          />
-          <AssetFindings hubId={detail.hub_id} assetId={detail.id} version={swept} />
-        </>
+      <TargetSection asset={detail} onChange={asset.reload} onSweepEnd={() => setSwept((count) => count + 1)} />
+      {detail.targets.some((target) => target.type === "repository") && (
+        <AssetFindings hubId={detail.hub_id} assetId={detail.id} version={swept} />
       )}
       <AlertDialog
         isOpen={isDeleting}

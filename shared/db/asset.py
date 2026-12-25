@@ -106,10 +106,16 @@ class Asset(LegacyAssetColumns, Base):
     category: Mapped[Category] = mapped_column(
         _text_enum(Category, "category"), default=_category_of_new_asset
     )
-    # The target that shares the Asset's id. The database removes it with the Asset.
-    primary: Mapped["Target"] = relationship(
-        primaryjoin="and_(Asset.id == foreign(Target.asset_id), Asset.id == foreign(Target.id))",
-        uselist=False,
+    description: Mapped[str] = mapped_column(String(1000), default="", server_default="")
+    # The database removes them with the Asset.
+    targets: Mapped[list["Target"]] = relationship(
+        order_by="Target.created_at, Target.id",
         lazy="selectin",
         passive_deletes="all",
     )
+
+    @property
+    def primary(self) -> "Target | None":
+        """The target the single-target API fields describe: the first one the Asset had."""
+        own = next((target for target in self.targets if target.id == self.id), None)
+        return own or (self.targets[0] if self.targets else None)
