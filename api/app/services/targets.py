@@ -22,6 +22,7 @@ from app.services.audit import record
 from app.services.plans import effective_plan
 from shared.capabilities import KIND_OF_CATEGORY, KIND_OF_TYPE, TARGET_TYPES
 from shared.db import Asset, Component, Hub, Plan, Sweep, Target, TargetType
+from shared.sweeps import valid_version
 
 
 class Refused(Exception):
@@ -62,15 +63,22 @@ def _apply(db: Session, asset: Asset, target: Target, body: TargetFields) -> Non
     """Checks the values and puts them on the target."""
     kind = KIND_OF_TYPE[target.type]
     address, platform = clean_target(kind, body.address, body.platform)
-    if is_duplicate(asset, target, target.type, address, platform):
+    branch = None
+    if target.type is TargetType.REPOSITORY:
+        branch = (body.branch or "").strip() or None
+    if branch and not valid_version(branch):
+        raise ValueError("That is not a branch name.")
+    if is_duplicate(asset, target, target.type, address, platform, branch):
         raise Refused("This Asset already has that target.")
     if target.address is not None and address != target.address:
         reset_proof(target)
-    target.address, target.platform = address, platform
+    target.address, target.platform, target.branch = address, platform, branch
     target.scan_types = clean_scan_types(kind, body.scan_types)
     target.verify_secrets = verify_secrets(body.verify_secrets, target.scan_types)
+    target.environment = body.environment
+    # A repository is not reachable in the way a running system is.
     if target.type is not TargetType.REPOSITORY:
-        target.environment, target.exposure = body.environment, body.exposure
+        target.exposure = body.exposure
     target.component_id = _component(db, asset.id, body.component)
 
 
@@ -92,6 +100,7 @@ def _detail(asset: Asset, target: Target) -> dict[str, str]:
     return {
         "scope_id": str(asset.scope_id),
         "target": target.address,
+        "branch": target.branch or "",
         "verify_secrets": str(target.verify_secrets),
     }
 

@@ -26,7 +26,14 @@ def test_only_what_a_scanner_supports_is_available(world: World) -> None:  # noq
     # Only repositories can be scanned today, in any category that lists source code.
     scanned = {kind for manifest in manifests() for kind in manifest.asset_kinds}
     assert scanned == {"repository"}
-    with_code = ("web_application", "api", "mobile_application", "ai_application", "code_project")
+    with_code = (
+        "web_application",
+        "api",
+        "mobile_application",
+        "infrastructure",
+        "ai_application",
+        "code_project",
+    )
     assert available == {
         (category, scan, "source")
         for category in with_code

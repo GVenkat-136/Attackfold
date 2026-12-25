@@ -138,3 +138,13 @@ def test_the_older_edit_cannot_make_a_duplicate_and_setup_is_audited(
     hex_ip = {**SITE, "address": "https://0x7f.0x0.0x0.0x1"}
     url = f"/api/v1/assets/{asset['id']}/targets"
     assert call(world, "POST", url, hex_ip).status_code == 400
+
+
+def test_source_code_has_an_environment_but_no_exposure(world: World) -> None:  # noqa: F811
+    repository = {**REPO, "environment": "staging", "exposure": "internet"}
+    [target] = set_up(world, targets=[repository]).json()["targets"]
+    assert (target["environment"], target["exposure"]) == ("staging", None)
+    changes = {**repository, "environment": "production"}
+    del changes["type"]
+    changed = call(world, "PATCH", f"/api/v1/targets/{target['id']}", changes).json()
+    assert changed["environment"] == "production"

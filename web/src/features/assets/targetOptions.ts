@@ -7,7 +7,7 @@ export const CATEGORY_NAMES: Record<Category, string> = {
   mobile_application: "Mobile Application",
   infrastructure: "Infrastructure",
   ai_application: "AI / LLM Application",
-  code_project: "Code Project",
+  code_project: "Library or Tool",
 };
 
 export const CATEGORY_HELP: Record<Category, string> = {
@@ -16,7 +16,7 @@ export const CATEGORY_HELP: Record<Category, string> = {
   mobile_application: "An Android or iOS app.",
   infrastructure: "Cloud accounts and the code that builds them.",
   ai_application: "A chat app, retrieval system or agent.",
-  code_project: "A library, tool or other repository.",
+  code_project: "Code that is not a running app, such as a library, SDK or command-line tool.",
 };
 
 export const TYPE_NAMES: Record<TargetType, string> = {
@@ -57,6 +57,7 @@ export function emptyTarget(type: TargetType): TargetRequest {
     type,
     address: "",
     platform: null,
+    branch: null,
     environment: null,
     exposure: null,
     scan_types: KIND_SCANS[KIND_OF_TYPE[type]],

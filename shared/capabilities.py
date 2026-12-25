@@ -56,6 +56,7 @@ CATALOGUE: dict[Category, tuple[Assessment, ...]] = {
         Assessment("Runtime Testing", L),
     ),
     Category.INFRASTRUCTURE: (
+        *_CODE,
         Assessment("Infrastructure as Code Scanning", S),
         Assessment("Cloud Security Posture (CSPM)", L, ScanType.INFRASTRUCTURE),
         Assessment("Network Exposure", L),

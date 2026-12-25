@@ -15,9 +15,9 @@ import { SweepRows } from "./SweepRows";
 import { usePolling } from "./usePolling";
 import { DEFAULT_BRANCH, VersionPicker } from "./VersionPicker";
 
-type Props = { assetId: string; targetId: string; canRun: boolean; onSweepEnd: () => void };
+type Props = { assetId: string; targetId: string; branch: string | null; canRun: boolean; onSweepEnd: () => void };
 
-export function SweepPanel({ assetId, targetId, canRun, onSweepEnd }: Props) {
+export function SweepPanel({ assetId, targetId, branch, canRun, onSweepEnd }: Props) {
   const path = `/api/v1/assets/${assetId}/sweeps`;
   const sweeps = useResource<SweepSummary[]>(`${path}?target_id=${targetId}`);
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ export function SweepPanel({ assetId, targetId, canRun, onSweepEnd }: Props) {
         A Sweep checks one branch or tag with the scans selected on this repository. GitHub,
         GitLab and Bitbucket repositories work. Private ones need a connected GitHub account.
       </Text>
-      {canRun && <VersionPicker assetId={assetId} targetId={targetId} value={versions} onChange={setVersions} />}
+      {canRun && <VersionPicker assetId={assetId} targetId={targetId} branch={branch} value={versions} onChange={setVersions} />}
       {error && <Banner status="error" role="alert" title={error} />}
       {list.length === 0 ? (
         <Text as="p">Not scanned yet.</Text>

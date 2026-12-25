@@ -113,6 +113,7 @@ export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
                   <Text type="supporting" color="secondary">
                     {PLATFORM_OPTIONS[KIND_OF_TYPE[target.type]]?.find((o) => o.value === target.platform)?.label}{" "}
                     {placeText(target) && `${placeText(target)}. `}
+                    {target.branch && `Branch: ${target.branch}. `}
                     Scan types: {target.scan_types.map((type) => SCAN_NAMES[type]).join(", ")}.
                     {target.verify_secrets && " Live secret checks are on."}
                     {target.type !== "repository" && " Scanning is not available yet."}
@@ -145,7 +146,10 @@ export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
             <div className="w-full max-w-lg">
               <Selector
                 label="Repository"
-                options={repositories.map((item) => ({ value: item.id, label: item.address }))}
+                options={repositories.map((item) => ({
+                  value: item.id,
+                  label: [item.address, item.branch, placeText(item)].filter(Boolean).join(", "),
+                }))}
                 value={repository.id}
                 onChange={(id) => setRepositoryId(id)}
               />
@@ -155,6 +159,7 @@ export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
             key={repository.id}
             assetId={asset.id}
             targetId={repository.id}
+            branch={repository.branch}
             canRun={asset.can_manage}
             onSweepEnd={onSweepEnd}
           />

@@ -56,9 +56,10 @@ def _reopen_if_back(db: Session, sweep: Sweep, finding: Finding, data: FindingDa
         reason = "The secret still works."
     else:
         # Another branch may simply not have the fix yet.
-        if sweep.version is not None:
+        branch = db.get_one(Target, sweep.target_id).branch
+        if sweep.version != branch:
             return
-        reason = "Found again on the default branch."
+        reason = f"Found again on {branch or 'the default branch'}."
     marked = db.scalar(
         select(func.max(FindingEvent.created_at)).where(FindingEvent.finding_id == finding.id)
     )

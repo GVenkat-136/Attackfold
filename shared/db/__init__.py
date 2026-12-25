@@ -18,7 +18,7 @@ from shared.db.session import LoginSession
 from shared.db.sweep import Finding, FindingEvent, ScannerRun, Sweep, SweepFinding, SweepStatus
 from shared.db.target import TYPE_OF_KIND, Component, Target, TargetType
 from shared.db.user import Identity, User
-from shared.db.versions import VersionList
+from shared.db.versions import BranchLookup, VersionList
 
 __all__ = [
     "CATEGORY_OF_KIND",
@@ -27,6 +27,7 @@ __all__ = [
     "AssetKind",
     "AuditLog",
     "Base",
+    "BranchLookup",
     "Category",
     "Compliance",
     "Component",

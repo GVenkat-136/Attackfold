@@ -11,9 +11,9 @@ import { usePolling } from "./usePolling";
 // Git refuses ":" in names, so this can never be a real branch.
 export const DEFAULT_BRANCH = ":default";
 
-type Props = { assetId: string; targetId: string; value: string[]; onChange: (value: string[]) => void };
+type Props = { assetId: string; targetId: string; branch: string | null; value: string[]; onChange: (value: string[]) => void };
 
-export function VersionPicker({ assetId, targetId, value, onChange }: Props) {
+export function VersionPicker({ assetId, targetId, branch, value, onChange }: Props) {
   const path = `/api/v1/assets/${assetId}/versions?target_id=${targetId}`;
   const versions = useResource<Versions>(path);
   const [error, setError] = useState<string | null>(null);
@@ -29,8 +29,9 @@ export function VersionPicker({ assetId, targetId, value, onChange }: Props) {
 
   const names = (list: string[]) => list.map((name) => ({ value: name, label: name }));
   const options = [
-    { value: DEFAULT_BRANCH, label: "Default branch" },
-    ...(data?.branches.length ? [{ type: "section" as const, title: "Branches", options: names(data.branches) }] : []),
+    // Asking for no name scans the target's branch.
+    { value: DEFAULT_BRANCH, label: branch ?? "Default branch" },
+    ...(data?.branches.length ? [{ type: "section" as const, title: "Branches", options: names(data.branches.filter((name) => name !== branch)) }] : []),
     ...(data?.tags.length ? [{ type: "section" as const, title: "Tags", options: names(data.tags.filter((tag) => !data.branches.includes(tag))) }] : []),
   ];
   const problem = error ?? data?.error;

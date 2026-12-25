@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.integrations.github import Installation
 from app.schemas.github import AccountChoice, Connection, RepositoryOption
 from app.services.audit import record
-from shared.db import GitHubConnection, GitHubState
+from shared.db import BranchLookup, GitHubConnection, GitHubState, Scope
 
 STATE_LIFETIME = timedelta(minutes=10)
 
@@ -85,10 +85,17 @@ def reconcile(
         if installation is None:
             detail = {"account": connection.account, "reason": "access lost"}
             record(db, user_id, "github.disconnected", "hub", hub_id, detail)
+            _forget_branches(db, hub_id)
             db.delete(connection)
         else:
             connection.repositories = [item.model_dump() for item in installation.repositories]
     db.commit()
+
+
+def _forget_branches(db: Session, hub_id: uuid.UUID) -> None:
+    """Branch names read with access the Hub no longer has are not kept."""
+    scopes = select(Scope.id).where(Scope.hub_id == hub_id)
+    db.execute(delete(BranchLookup).where(BranchLookup.scope_id.in_(scopes)))
 
 
 def offer(db: Session, state: GitHubState, found: list[Installation]) -> None:
@@ -167,6 +174,7 @@ def disconnect(
     if connection is None or connection.hub_id != hub_id:
         return False
     record(db, user_id, "github.disconnected", "hub", hub_id, {"account": connection.account})
+    _forget_branches(db, hub_id)
     db.delete(connection)
     db.commit()
     return True

@@ -114,7 +114,8 @@ def start_sweeps(
     check_scannable(target)
     if not all(map(valid_version, versions)):
         raise CannotSweep("That is not a branch or tag name.")
-    wanted: list[str | None] = list(dict.fromkeys(versions)) or [None]
+    # Asking for no version means the target's own branch.
+    wanted: list[str | None] = list(dict.fromkeys(versions)) or [target.branch]
     _check_limits(db, user_id, access.hub, datetime.now(UTC), len(wanted))
     created = []
     for version in wanted:

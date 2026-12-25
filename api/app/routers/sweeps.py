@@ -8,8 +8,16 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
-from app.core.permissions import asset_access, hub_access, not_found, require, scope_access
+from app.core.permissions import (
+    ScopeAccess,
+    asset_access,
+    hub_access,
+    not_found,
+    require,
+    scope_access,
+)
 from app.core.queue import Queue
+from app.schemas.branches import Branches, BranchRequest
 from app.schemas.findings import AssetOption
 from app.schemas.sweeps import (
     Comparison,
@@ -19,7 +27,7 @@ from app.schemas.sweeps import (
     SweepSummary,
     Versions,
 )
-from app.services import comparison, sweeps, versions
+from app.services import branches, comparison, sweeps, versions
 from shared.db import Asset, ScannerRun, Sweep
 from shared.findings import FindingStatus, Severity
 
@@ -32,6 +40,8 @@ def _refusals() -> Iterator[None]:
     """Turns the reasons a request is refused into responses."""
     try:
         yield
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
     except sweeps.CannotSweep as error:
         raise HTTPException(409, str(error)) from error
     except sweeps.LimitReached as error:
@@ -80,6 +90,29 @@ def load_versions(
         target = sweeps.scan_target(asset, target_id)
         versions.request(db, user.id, asset, target, queue)
     return versions.describe(db, target)
+
+
+def _repository_scope(db: Database, user: CurrentUser, scope_id: uuid.UUID) -> ScopeAccess:
+    access = scope_access(db, user, scope_id)
+    require(access.can_manage_assets, "Your role in this Scope is read only.")
+    return access
+
+
+@router.get("/scopes/{scope_id}/branches")
+def read_branches(scope_id: uuid.UUID, url: str, user: CurrentUser, db: Database) -> Branches:
+    access = _repository_scope(db, user, scope_id)
+    with _refusals():
+        return branches.describe(db, access.scope.id, url)
+
+
+@router.post("/scopes/{scope_id}/branches", status_code=202, dependencies=SAME_ORIGIN)
+def load_branches(
+    scope_id: uuid.UUID, body: BranchRequest, user: CurrentUser, db: Database, queue: Queue
+) -> Branches:
+    access = _repository_scope(db, user, scope_id)
+    with _refusals():
+        branches.request(db, user.id, access, body.url, queue)
+        return branches.describe(db, access.scope.id, body.url)
 
 
 @router.get("/assets/{asset_id}/comparison")

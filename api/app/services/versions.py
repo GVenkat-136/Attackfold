@@ -8,7 +8,7 @@ from app.core.queue import TaskQueue
 from app.schemas.sweeps import Versions
 from app.services.audit import record
 from app.services.sweeps import LimitReached, QueueDown, check_scannable
-from shared.db import Asset, AuditLog, Target, VersionList
+from shared.db import Asset, AuditLog, Target, User, VersionList
 from shared.sweeps import LISTING_LIFETIME, VERSIONS_TASK_NAME
 
 SECONDS_BETWEEN = 30
@@ -38,6 +38,8 @@ def request(
     # The Asset lock stops two requests from both starting one.
     db.get(Asset, asset.id, with_for_update=True)
     db.refresh(target)  # The address may have changed since it was loaded.
+    # The same lock the branch lookup takes, so the shared daily count holds.
+    db.scalars(select(User.id).where(User.id == user_id).with_for_update()).one()
     now = datetime.now(UTC)
     listing = db.scalar(select(VersionList).where(VersionList.target_id == target.id))
     if listing and now - listing.requested_at < timedelta(seconds=SECONDS_BETWEEN):

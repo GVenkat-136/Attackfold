@@ -63,6 +63,8 @@ class Target(Base):
     # A URL, a package id or a cloud account id. Never a credential.
     address: Mapped[str] = mapped_column(String(2048))
     platform: Mapped[str | None] = mapped_column(String(16))
+    # The branch a repository is scanned on. Empty means its default branch.
+    branch: Mapped[str | None] = mapped_column(String(200))
     environment: Mapped[str | None] = mapped_column(String(12))
     exposure: Mapped[str | None] = mapped_column(String(10))
     scan_types: Mapped[list[str]] = mapped_column(JSON)

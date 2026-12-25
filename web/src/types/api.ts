@@ -90,6 +90,17 @@ export interface AssetUpdate {
   exposure: Exposure | null;
 }
 
+export interface BranchRequest {
+  url: string;
+}
+
+export interface Branches {
+  branches: string[];
+  listed: boolean;
+  is_listing: boolean;
+  error: string | null;
+}
+
 export type Category = "web_application" | "api" | "mobile_application" | "infrastructure" | "ai_application" | "code_project";
 
 export interface CategoryInfo {
@@ -394,6 +405,7 @@ export interface TargetDetail {
   type: TargetType;
   address: string;
   platform: string | null;
+  branch: string | null;
   environment: Environment | null;
   exposure: Exposure | null;
   scan_types: ScanType[];
@@ -405,6 +417,7 @@ export interface TargetDetail {
 export interface TargetFields {
   address: string;
   platform: string | null;
+  branch: string | null;
   environment: Environment | null;
   exposure: Exposure | null;
   scan_types: ScanType[];
@@ -415,6 +428,7 @@ export interface TargetFields {
 export interface TargetRequest {
   address: string;
   platform: string | null;
+  branch: string | null;
   environment: Environment | null;
   exposure: Exposure | null;
   scan_types: ScanType[];

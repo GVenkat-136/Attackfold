@@ -10,6 +10,7 @@ from shared.db import Sweep, SweepStatus
 
 TASK_NAME = "workers.tasks.sweeps.run_sweep"
 VERSIONS_TASK_NAME = "workers.tasks.versions.list_versions"
+BRANCHES_TASK_NAME = "workers.tasks.versions.look_up_branches"
 # A list asked for longer ago than this is not coming.
 LISTING_LIFETIME = timedelta(minutes=2)
 # What Git itself refuses in a branch or tag name, plus a leading dash.

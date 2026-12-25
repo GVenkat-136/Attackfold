@@ -24,6 +24,7 @@ from app.schemas.assets import (
     VerificationRequest,
 )
 from app.schemas.auth import MeResponse
+from app.schemas.branches import Branches, BranchRequest
 from app.schemas.categories import CategoryInfo
 from app.schemas.common import NameRequest
 from app.schemas.findings import AssetOption, FindingEventView, FindingRef, StatusChange
@@ -60,6 +61,8 @@ MODELS: list[type[BaseModel]] = [
     MeResponse,
     NameRequest,
     CategoryInfo,
+    Branches,
+    BranchRequest,
     NewAsset,
     AssetProfile,
     TargetFields,

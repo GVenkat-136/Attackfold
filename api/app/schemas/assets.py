@@ -23,8 +23,8 @@ class AssetUpdate(BaseModel):
     scan_types: list[ScanType] = Field(max_length=8)
     # Ask each provider whether a found secret still works. This signs in with it.
     verify_secrets: bool = False
-    # Ignored for repositories.
     environment: Environment | None = None
+    # Ignored for repositories.
     exposure: Exposure | None = None
 
 
@@ -57,8 +57,10 @@ class Proof(BaseModel):
 class TargetFields(BaseModel):
     address: str = Field(min_length=1, max_length=2048)
     platform: str | None = None
-    # Ignored for repositories.
+    # Repositories only. Empty means the default branch.
+    branch: str | None = Field(None, max_length=200)
     environment: Environment | None = None
+    # Ignored for repositories.
     exposure: Exposure | None = None
     scan_types: list[ScanType] = Field(max_length=8)
     verify_secrets: bool = False
@@ -75,6 +77,7 @@ class TargetDetail(BaseModel):
     type: TargetType
     address: str
     platform: str | None
+    branch: str | None
     environment: Environment | None
     exposure: Exposure | None
     scan_types: list[ScanType]

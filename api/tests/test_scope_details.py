@@ -100,13 +100,13 @@ def test_the_contact_is_someone_in_the_scope(world: World) -> None:
     assert scope(world)["contact_id"] is None
 
 
-def test_assets_say_where_they_run_except_repositories(world: World) -> None:
+def test_assets_say_where_they_run_and_repositories_have_no_exposure(world: World) -> None:
     path = f"{SCOPES}/{world.scope}/assets"
     place = {"environment": "production", "exposure": "internet"}
     web = call(world, "POST", path, {**WEB, **place}).json()
     assert (web["environment"], web["exposure"]) == ("production", "internet")
     repo = call(world, "POST", path, {**REPO, **place}).json()
-    assert (repo["environment"], repo["exposure"]) == (None, None)
+    assert (repo["environment"], repo["exposure"]) == ("production", None)
     # A change that does not mention them leaves them alone.
     edit = {k: v for k, v in WEB.items() if k != "kind"}
     assert (
@@ -114,4 +114,7 @@ def test_assets_say_where_they_run_except_repositories(world: World) -> None:
         == "production"
     )
     rows = world.client.get(f"{HUBS}/{world.hub}/assets").json()
-    assert {r["name"]: r["environment"] for r in rows} == {"Code": None, "Site": "production"}
+    assert {r["name"]: r["environment"] for r in rows} == {
+        "Code": "production",
+        "Site": "production",
+    }

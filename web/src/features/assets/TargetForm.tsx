@@ -11,6 +11,7 @@ import {
   PLATFORM_OPTIONS,
   SCAN_NAMES,
 } from "./assetOptions";
+import { BranchPicker } from "./BranchPicker";
 import { availableScans } from "./capabilities";
 import { RepositoryPicker } from "./RepositoryPicker";
 import { ADDRESS_LABELS, KIND_OF_TYPE } from "./targetOptions";
@@ -40,7 +41,11 @@ export function TargetForm({ scopeId, category, value, onChange }: Props) {
   return (
     <div className="flex w-full flex-col gap-4">
       {isSource && (
-        <RepositoryPicker scopeId={scopeId} value={value.address} onPick={(address) => set({ address })} />
+        <RepositoryPicker
+          scopeId={scopeId}
+          value={value.address}
+          onPick={(address) => set({ address, branch: null })}
+        />
       )}
       {platforms && (
         <Selector
@@ -54,18 +59,28 @@ export function TargetForm({ scopeId, category, value, onChange }: Props) {
         label={ADDRESS_LABELS[value.type]}
         description="Do not include passwords, tokens or keys."
         value={value.address}
-        onChange={(address) => set({ address })}
+        // Another repository has other branches.
+        onChange={(address) => set({ address, branch: null })}
       />
-      {!isSource && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Selector
-            label="Environment"
-            placeholder="Not set"
-            hasClear
-            options={options(ENVIRONMENT_NAMES)}
-            value={value.environment}
-            onChange={(environment) => set({ environment: environment as Environment | null })}
-          />
+      {isSource && (
+        <BranchPicker
+          scopeId={scopeId}
+          url={value.address}
+          value={value.branch}
+          onChange={(branch) => set({ branch })}
+        />
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Selector
+          label="Environment"
+          description={isSource ? "Where this code is deployed." : undefined}
+          placeholder="Not set"
+          hasClear
+          options={options(ENVIRONMENT_NAMES)}
+          value={value.environment}
+          onChange={(environment) => set({ environment: environment as Environment | null })}
+        />
+        {!isSource && (
           <Selector
             label="Exposure"
             placeholder="Not set"
@@ -74,8 +89,8 @@ export function TargetForm({ scopeId, category, value, onChange }: Props) {
             value={value.exposure}
             onChange={(exposure) => set({ exposure: exposure as Exposure | null })}
           />
-        </div>
-      )}
+        )}
+      </div>
       <CheckboxList
         label="Scan Types"
         value={value.scan_types}

@@ -135,11 +135,10 @@ def summarise(asset: Asset) -> AssetSummary:
 
 def _place(target: Target, body: AssetUpdate) -> None:
     """Where it runs. A change that does not mention it leaves it alone."""
-    if target.type is TargetType.REPOSITORY:
-        return
     if "environment" in body.model_fields_set:
         target.environment = body.environment
-    if "exposure" in body.model_fields_set:
+    # A repository is not reachable in the way a running system is.
+    if "exposure" in body.model_fields_set and target.type is not TargetType.REPOSITORY:
         target.exposure = body.exposure
 
 
@@ -149,6 +148,7 @@ def _describe_target(target: Target, components: dict[uuid.UUID, str]) -> Target
         type=target.type,
         address=target.address,
         platform=target.platform,
+        branch=target.branch,
         environment=target.environment,
         exposure=target.exposure,
         scan_types=[ScanType(item) for item in target.scan_types],
@@ -173,7 +173,14 @@ def describe(db: Session, asset: Asset, access: ScopeAccess) -> AssetDetail:
         can_manage=access.can_manage_assets,
         proof=_proof(target) if target else None,
         description=asset.description,
-        targets=[_describe_target(item, components) for item in asset.targets],
+        # Source code first, then by address, so the list does not move around.
+        targets=[
+            _describe_target(item, components)
+            for item in sorted(
+                asset.targets,
+                key=lambda t: (t.type is not TargetType.REPOSITORY, t.type, t.address),
+            )
+        ],
     )
 
 
@@ -253,8 +260,10 @@ def update_asset(db: Session, user_id: uuid.UUID, asset: Asset, body: AssetUpdat
     kind = KIND_OF_TYPE[target.type]
     address, platform = clean_target(kind, body.target, body.platform)
     old_address = target.address
-    if is_duplicate(asset, target, target.type, address, platform):
+    branch = target.branch if address == old_address else None
+    if is_duplicate(asset, target, target.type, address, platform, branch):
         raise Duplicate
+    target.branch = branch
     if address != old_address:
         reset_proof(target)
     target.scan_types = clean_scan_types(kind, body.scan_types)
@@ -283,12 +292,18 @@ def reset_proof(target: Target) -> None:
 
 
 def is_duplicate(
-    asset: Asset, target: Target, kind: TargetType, address: str, platform: str | None
+    asset: Asset,
+    target: Target,
+    kind: TargetType,
+    address: str,
+    platform: str | None,
+    branch: str | None,
 ) -> bool:
     """Whether another target of the Asset already is that one."""
     return any(
         other is not target
-        and (other.type, other.address, other.platform) == (kind, address, platform)
+        and (other.type, other.address, other.platform, other.branch)
+        == (kind, address, platform, branch)
         for other in asset.targets
     )
 
