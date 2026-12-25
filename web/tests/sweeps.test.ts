@@ -8,6 +8,6 @@ test("no findings never reads like not finished or failed", () => {
     outcome({ status, finding_count: 0 }),
   );
   assert.equal(new Set(texts).size, 4);
-  assert.equal(texts[3], "No secrets found");
+  assert.equal(texts[3], "No findings");
   assert.equal(outcome({ status: "finished", finding_count: 1 }), "1 finding");
 });

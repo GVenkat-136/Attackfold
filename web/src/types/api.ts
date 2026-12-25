@@ -56,6 +56,9 @@ export interface FindingSummary {
   severity: Severity;
   title: string;
   rule_id: string;
+  scanner: string;
+  cve: string | null;
+  cvss: number | null;
   path: string;
   line: number;
   commit: string | null;
@@ -119,6 +122,13 @@ export type Role = "owner" | "operator" | "auditor";
 
 export type ScanType = "secrets" | "dependencies" | "code" | "containers_sbom" | "dynamic" | "mobile_analysis" | "infrastructure" | "red_teaming";
 
+export interface ScannerState {
+  label: string;
+  engine: string;
+  engine_version: string;
+  status: SweepStatus;
+}
+
 export interface ScopeDetail {
   id: string;
   name: string;
@@ -166,6 +176,9 @@ export interface SweepDetail {
   finding_count: number;
   hub_id: string;
   can_run: boolean;
+  scanners: ScannerState[];
+  not_scanned: ScanType[];
+  has_sbom: boolean;
   findings: FindingSummary[];
 }
 

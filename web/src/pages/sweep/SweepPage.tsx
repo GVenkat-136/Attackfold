@@ -12,6 +12,7 @@ import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useShowHub, useWorkspace } from "../../features/shell/workspace";
 import { FindingList } from "../../features/sweeps/FindingList";
+import { SweepCoverage } from "../../features/sweeps/SweepCoverage";
 import { isWaiting, outcome, STATUS_NAMES, versionName } from "../../features/sweeps/labels";
 import { when } from "../../features/sweeps/SweepRows";
 import { usePolling } from "../../features/sweeps/usePolling";
@@ -75,19 +76,20 @@ export function SweepPage() {
           )}
         </>
       )}
+      {!isWaiting(detail.status) && <SweepCoverage sweep={detail} />}
       {detail.status === "finished" && detail.message && (
         <Banner status="warning" title={detail.message} />
       )}
       {detail.status === "finished" && detail.findings.length === 0 && !detail.message && (
         <EmptyState
-          title="No Secrets Found"
-          description="Gitleaks found no secrets in this version or its history. This does not prove there are none."
+          title="No Findings"
+          description="The scans listed above found nothing in this version. This does not prove it is safe."
         />
       )}
       {detail.findings.length > 0 && (
         <>
           <Text as="p">
-            {outcome(detail)}. Unconfirmed means nothing has checked yet whether the value still works.
+            {outcome(detail)}. Unconfirmed means nothing has proven yet that it can be used against you.
             {detail.finding_count > detail.findings.length && ` Showing the first ${detail.findings.length}.`}
           </Text>
           <FindingList findings={detail.findings} />

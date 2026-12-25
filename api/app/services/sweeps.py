@@ -7,17 +7,17 @@ from sqlalchemy.orm import Session
 
 from app.core.permissions import HubAccess, ScopeAccess
 from app.core.queue import TaskQueue
-from app.schemas.sweeps import FindingSummary, SweepDetail, SweepSummary
+from app.schemas.sweeps import FindingSummary, ScannerState, SweepDetail, SweepSummary
 from app.services.audit import record
 from app.services.plans import effective_plan
 from shared.db import (
     Asset,
-    AssetKind,
     AuditLog,
     Finding,
     Hub,
     Plan,
     Role,
+    ScannerRun,
     ScanType,
     Scope,
     ScopeMember,
@@ -26,6 +26,7 @@ from shared.db import (
     SweepStatus,
     User,
 )
+from shared.scanners import manifests, scanners_for
 from shared.sweeps import TASK_NAME, clone_url, is_active, sweep_state, valid_version
 
 SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
@@ -73,8 +74,8 @@ def _check_limits(db: Session, user_id: uuid.UUID, hub: Hub, now: datetime, want
 
 
 def check_scannable(asset: Asset) -> None:
-    if asset.kind is not AssetKind.REPOSITORY or ScanType.SECRETS.value not in asset.scan_types:
-        raise CannotSweep("Only repository Assets with Secrets selected can be scanned so far.")
+    if not scanners_for(asset.kind.value, asset.scan_types):
+        raise CannotSweep("There is no scanner yet for the scan types of this Asset.")
     if clone_url(asset.target) is None:
         raise CannotSweep("Only public GitHub, GitLab and Bitbucket repositories can be scanned.")
 
@@ -196,6 +197,9 @@ def _findings(db: Session, query: Select[Finding, str]) -> list[FindingSummary]:
             severity=f.severity,
             title=f.title,
             rule_id=f.rule_id,
+            scanner=f.scanner,
+            cve=f.cve,
+            cvss=f.cvss,
             path=f.path,
             line=f.line,
             commit=f.commit_sha,
@@ -241,9 +245,31 @@ def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetai
         .join(SweepFinding, SweepFinding.finding_id == Finding.id)
         .where(SweepFinding.sweep_id == sweep.id)
     )
+    asset = db.get_one(Asset, sweep.asset_id)
+    known = {manifest.name: manifest for manifest in manifests()}
+    runs = db.scalars(
+        select(ScannerRun).where(ScannerRun.sweep_id == sweep.id).order_by(ScannerRun.scanner)
+    ).all()
+    states = [
+        ScannerState(
+            label=known[run.scanner].label if run.scanner in known else run.scanner,
+            engine=known[run.scanner].engine if run.scanner in known else run.scanner,
+            engine_version=run.engine_version,
+            status=run.status,
+        )
+        for run in runs
+    ]
+    covered = {
+        scan_type
+        for manifest in scanners_for(asset.kind.value, asset.scan_types)
+        for scan_type in manifest.scan_types
+    }
     return SweepDetail(
         **summarise(db, [sweep])[0].model_dump(),
         hub_id=access.hub.id,
         can_run=access.can_manage_assets,
+        scanners=states,
+        not_scanned=[ScanType(chosen) for chosen in asset.scan_types if chosen not in covered],
+        has_sbom=any(run.sbom is not None for run in runs),
         findings=_findings(db, query),
     )

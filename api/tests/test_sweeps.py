@@ -79,8 +79,16 @@ def sandbox(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
         state["url"], state["version"] = url, version
         yield docker.Source("volume", "a" * 40)
 
-    def scan(run_id: str, image: str, source: docker.Source) -> bytes:
+    def scan(run_id: str, image: str, source: docker.Source, database: str | None = None) -> bytes:
         state["scans"] = int(str(state["scans"])) + 1
+        if database:
+            output = {
+                "engine": "trivy",
+                "engine_version": "0.77.0",
+                "findings": state.get("dependencies", []),
+                "sbom": {"bomFormat": "CycloneDX"},
+            }
+            return json.dumps({"output": output, "raw": []}).encode()
         if state["error"]:
             raise docker.SandboxError(str(state["error"]))
         output = {"engine": "gitleaks", "engine_version": "8.30.1", "findings": state["findings"]}
@@ -94,6 +102,7 @@ def sandbox(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     monkeypatch.setattr(docker, "remove_left_overs", lambda: None)
     monkeypatch.setattr(docker, "fetched_repository", fetched)
     monkeypatch.setattr(docker, "run_scanner", scan)
+    monkeypatch.setattr(docker, "update_database", lambda *_: None)
     return state
 
 
@@ -168,7 +177,7 @@ def test_a_failed_scanner_is_retried_once_and_reported(
 ) -> None:
     sandbox["error"] = "The scanner failed."
     done = run(world, start(world, add_asset(world)).json()[0]["id"])
-    assert (done["status"], done["message"]) == ("failed", "The scanner failed.")
+    assert (done["status"], done["message"]) == ("failed", "Secrets: The scanner failed.")
     assert sandbox["scans"] == 2
 
 
@@ -252,3 +261,20 @@ def test_a_long_wait_does_not_count_against_a_running_sweep(world: World) -> Non
 def test_sweeps_wait_in_their_own_queue() -> None:
     assert route("workers.tasks.sweeps.run_sweep") == {"queue": "heavy", "expires": 1800}
     assert route("workers.tasks.verification.verify_asset")["queue"] == "fast"
+
+
+def test_dependencies_add_findings_an_sbom_and_say_what_was_not_scanned(
+    world: World, sandbox: dict[str, object]
+) -> None:
+    sandbox["dependencies"] = [finding(9, cve="CVE-2021-23337", cvss=7.2, line=0, commit=None)]
+    asset = add_asset(world, scan_types=["secrets", "dependencies", "code"])
+    done = run(world, start(world, asset).json()[0]["id"])
+    assert [s["engine"] for s in done["scanners"]] == ["trivy", "gitleaks"]  # type: ignore[attr-defined]
+    assert done["not_scanned"] == ["code"] and done["has_sbom"]
+    assert {f["cve"] for f in done["findings"]} == {None, "CVE-2021-23337"}  # type: ignore[attr-defined]
+    download = world.client.get(f"/api/v1/sweeps/{done['id']}/sbom")
+    assert download.json() == {"bomFormat": "CycloneDX"}
+    assert download.headers["content-disposition"].startswith("attachment")
+    for person, status in (("auditor", 200), ("bystander", 403), ("outsider", 404)):
+        world.act_as(person)
+        assert world.client.get(f"/api/v1/sweeps/{done['id']}/sbom").status_code == status

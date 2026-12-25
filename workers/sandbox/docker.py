@@ -163,12 +163,38 @@ def repository_versions(run_id: str, url: str) -> bytes:
         return _fetch(run_id, network, [], "versions", url)
 
 
-def run_scanner(run_id: str, image: str, source: Source) -> bytes:
+def update_database(scanner: str, image: str) -> None:
+    """Refreshes a scanner's database in a container that never sees customer code."""
+    name = f"af-db-{scanner}"
+    command = [
+        "docker", "run", "--rm", "--name", name, *_label(), *LIMITS,
+        "--mount", f"type=volume,source=attackfold-db-{scanner},target=/db",
+        "--entrypoint", "timeout", image, "600", "python", "-I", "/app/update.py",
+    ]  # fmt: skip
+    # The name is a lock: only one update of a database runs at a time.
+    for _ in range(60):
+        try:
+            done = subprocess.run(command, capture_output=True, timeout=660, check=False)
+        except subprocess.TimeoutExpired as error:
+            remove("rm", "--force", name)
+            raise SandboxError("We could not download the vulnerability database.") from error
+        if done.returncode == 0:
+            return
+        if b"is already in use" not in done.stderr:
+            break
+        time.sleep(10)
+    raise SandboxError("We could not download the vulnerability database.")
+
+
+def run_scanner(run_id: str, image: str, source: Source, database: str | None = None) -> bytes:
     """Runs one scanner with no network at all and the code mounted read only."""
+    mounts = ["--mount", f"type=volume,source={source.volume},target=/src,readonly"]
+    if database:
+        mounts += ["--mount", f"type=volume,source=attackfold-db-{database},target=/db,readonly"]
     code, output = _run(
         f"af-scan-{run_id}", SCAN_SECONDS,
         "--network", "none",
-        "--mount", f"type=volume,source={source.volume},target=/src,readonly",
+        *mounts,
         image,
     )  # fmt: skip
     if code != 0:

@@ -10,6 +10,7 @@ import { useResource } from "../../features/api/useResource";
 import { AssetForm } from "../../features/assets/AssetForm";
 import { KIND_NAMES, PLATFORM_OPTIONS, SCAN_NAMES } from "../../features/assets/assetOptions";
 import { ProofPanel } from "../../features/assets/ProofPanel";
+import { SCANNABLE } from "../../features/sweeps/labels";
 import { SweepPanel } from "../../features/sweeps/SweepPanel";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
@@ -89,7 +90,7 @@ export function AssetPage() {
       {detail.proof && !isEditing && (
         <ProofPanel assetId={detail.id} proof={detail.proof} canManage={detail.can_manage} onChange={asset.reload} />
       )}
-      {detail.kind === "repository" && detail.scan_types.includes("secrets") && !isEditing && (
+      {detail.kind === "repository" && detail.scan_types.some((type) => SCANNABLE.includes(type)) && !isEditing && (
         <SweepPanel assetId={detail.id} canRun={detail.can_manage} />
       )}
       <AlertDialog

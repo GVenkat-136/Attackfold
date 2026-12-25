@@ -9,11 +9,11 @@ from sqlalchemy.orm.exc import StaleDataError
 
 from shared.db import Asset, Finding, ScannerRun, Sweep, SweepFinding, SweepStatus
 from shared.findings import FindingData, ScannerResult
+from shared.scanners import Manifest, scanners_for
 from shared.sweeps import TASK_NAME, clone_url, sweep_state
 from workers.app import app
 from workers.database import get_engine
 from workers.sandbox import docker
-from workers.sandbox.scanners import Manifest, scanners_for
 
 logger = logging.getLogger(__name__)
 ATTEMPTS = 2
@@ -67,10 +67,15 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
 
 
 def _scan(manifest: Manifest, run_id: str, source: docker.Source) -> ScannerResult:
+    database = None
+    if manifest.updates_database:
+        docker.update_database(manifest.name, manifest.image)
+        database = manifest.name
     problem = docker.SandboxError("The scanner failed.")
     for attempt in range(ATTEMPTS):
         try:
-            output = docker.run_scanner(f"{run_id}-{attempt}", manifest.image, source)
+            name = f"{run_id}-{manifest.name}-{attempt}"
+            output = docker.run_scanner(name, manifest.image, source, database)
             return ScannerResult.model_validate_json(output)
         except docker.SandboxError as error:
             problem = error
@@ -107,11 +112,12 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
                     run.raw = [record.model_dump() for record in result.raw]
                     save_findings(db, sweep, manifest.name, result.output.findings)
                     run.truncated = result.output.truncated
+                    run.sbom = result.output.sbom
                     if result.output.truncated:
                         notes.append("There were too many results. Only the first 5,000 were kept.")
                 except docker.SandboxError as error:
                     run.status = SweepStatus.FAILED
-                    failures.append(str(error))
+                    failures.append(f"{manifest.label}: {error}")
         sweep.status = (
             SweepStatus.FAILED if len(failures) == len(manifests) else SweepStatus.FINISHED
         )
@@ -134,7 +140,7 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
         db.rollback()  # Its Asset was deleted while it ran.
 
 
-@app.task(name=TASK_NAME, soft_time_limit=1200, time_limit=1320, ignore_result=True)  # type: ignore[untyped-decorator]
+@app.task(name=TASK_NAME, soft_time_limit=1500, time_limit=1620, ignore_result=True)  # type: ignore[untyped-decorator]
 def run_sweep(sweep_id: str) -> None:
     with Session(get_engine(), expire_on_commit=False) as db:
         execute(db, uuid.UUID(sweep_id))

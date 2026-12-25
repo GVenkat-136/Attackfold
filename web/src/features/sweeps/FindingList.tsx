@@ -6,10 +6,17 @@ import { SeverityBadge } from "./SeverityBadge";
 
 /** Evidence sits next to its explanation. Everything from a scan is shown as plain text. */
 function Details({ finding }: { finding: FindingSummary }) {
+  // A dependency is about a whole file, so it has no line, commit or author.
+  const isLine = finding.line > 0;
   const facts = [
-    ["Where", `${finding.path}, line ${finding.line}`],
-    ["Commit", finding.commit ? finding.commit.slice(0, 12) : "Unknown"],
-    ["Author", finding.author ?? "Unknown"],
+    ["Where", isLine ? `${finding.path}, line ${finding.line}` : finding.path],
+    ...(isLine
+      ? [
+          ["Commit", finding.commit ? finding.commit.slice(0, 12) : "Unknown"],
+          ["Author", finding.author ?? "Unknown"],
+        ]
+      : [["Advisory", finding.cve ?? finding.rule_id]]),
+    ...(finding.cvss === null ? [] : [["CVSS Score", finding.cvss.toFixed(1)]]),
     ["Classification", [finding.cwe, finding.owasp].filter(Boolean).join(". ")],
     ["Proof", finding.proof_reason],
   ];
@@ -21,9 +28,11 @@ function Details({ finding }: { finding: FindingSummary }) {
         <code className="block overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border p-3 text-sm">
           {finding.evidence}
         </code>
-        <Text type="supporting" color="secondary">
-          The value itself is hidden and was not stored.
-        </Text>
+        {finding.scanner.startsWith("secrets-") && (
+          <Text type="supporting" color="secondary">
+            The value itself is hidden and was not stored.
+          </Text>
+        )}
       </div>
       <dl className="flex flex-col gap-1">
         {facts.map(([term, value]) => (
@@ -57,7 +66,8 @@ export function FindingList({ findings }: { findings: FindingSummary[] }) {
                 <SeverityBadge severity={finding.severity} />
                 <Text weight="semibold">{finding.title}</Text>
                 <Text type="supporting" color="secondary" wordBreak="break-all">
-                  {finding.asset_name}: {finding.path}:{finding.line}
+                  {finding.asset_name}: {finding.path}
+                  {finding.line > 0 && `:${finding.line}`}
                 </Text>
                 <Text type="supporting" color="secondary">
                   {finding.proof_status === "confirmed" ? "Confirmed" : "Unconfirmed"}

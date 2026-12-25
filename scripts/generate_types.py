@@ -31,6 +31,7 @@ from app.schemas.scopes import (
 from app.schemas.sweeps import (
     Comparison,
     FindingSummary,
+    ScannerState,
     SweepDetail,
     SweepRequest,
     SweepSummary,
@@ -53,6 +54,7 @@ MODELS: list[type[BaseModel]] = [
     VerificationRequest,
     SweepSummary,
     FindingSummary,
+    ScannerState,
     SweepDetail,
     SweepRequest,
     Versions,

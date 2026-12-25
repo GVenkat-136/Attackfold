@@ -3,6 +3,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
+from sqlalchemy import select
 
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
 from app.core.permissions import asset_access, hub_access, not_found, require, scope_access
@@ -16,7 +18,7 @@ from app.schemas.sweeps import (
     Versions,
 )
 from app.services import comparison, sweeps, versions
-from shared.db import Asset, Sweep
+from shared.db import Asset, ScannerRun, Sweep
 
 router = APIRouter(prefix="/api/v1")
 SAME_ORIGIN = [Depends(require_same_origin)]
@@ -93,6 +95,23 @@ def read_sweep(sweep_id: uuid.UUID, user: CurrentUser, db: Database) -> SweepDet
         raise not_found()
     asset = db.get_one(Asset, sweep.asset_id)
     return sweeps.describe_sweep(db, sweep, scope_access(db, user, asset.scope_id))
+
+
+@router.get("/sweeps/{sweep_id}/sbom")
+def download_sbom(sweep_id: uuid.UUID, user: CurrentUser, db: Database) -> JSONResponse:
+    sweep = db.get(Sweep, sweep_id)
+    if sweep is None:
+        raise not_found()
+    scope_access(db, user, db.get_one(Asset, sweep.asset_id).scope_id)
+    query = select(ScannerRun.sbom).where(
+        ScannerRun.sweep_id == sweep.id, ScannerRun.sbom.is_not(None)
+    )
+    document = db.scalar(query.limit(1))
+    if document is None:
+        raise not_found()
+    # Always a download: its contents come from the scanned repository.
+    headers = {"Content-Disposition": f'attachment; filename="sbom-{sweep.id}.cdx.json"'}
+    return JSONResponse(document, headers=headers)
 
 
 @router.get("/hubs/{hub_id}/sweeps")

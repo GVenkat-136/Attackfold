@@ -22,8 +22,11 @@ export function outcome(sweep: Pick<SweepSummary, "status" | "finding_count">): 
   if (sweep.status === "queued") return "Queued. It will start soon.";
   if (sweep.status === "running") return "Running";
   if (sweep.status === "failed") return "Failed. No result.";
-  if (sweep.finding_count === 0) return "No secrets found";
+  if (sweep.finding_count === 0) return "No findings";
   return sweep.finding_count === 1 ? "1 finding" : `${sweep.finding_count} findings`;
 }
 
 export const versionName = (version: string | null) => version ?? "Default branch";
+
+/** The scan types a scanner exists for. The server makes the real decision. */
+export const SCANNABLE = ["secrets", "dependencies", "containers_sbom"];

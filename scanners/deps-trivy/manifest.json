@@ -1,0 +1,14 @@
+{
+  "name": "deps-trivy",
+  "label": "Dependencies and SBOM",
+  "engine": "trivy",
+  "engine_version": "0.77.0",
+  "license": "Apache-2.0",
+  "image": "attackfold/deps-trivy:0.77.0",
+  "scan_types": ["dependencies", "containers_sbom"],
+  "asset_kinds": ["repository"],
+  "updates_database": true,
+  "inputs": "A bare git repository mounted read only at /src and the vulnerability database at /db.",
+  "outputs": "Findings and a CycloneDX SBOM as JSON on standard output.",
+  "permissions": "No network while scanning. Only the database update reaches the internet."
+}

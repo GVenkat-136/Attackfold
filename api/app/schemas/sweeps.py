@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from shared.db import SweepStatus
+from shared.db import ScanType, SweepStatus
 from shared.findings import ProofStatus, Severity
 
 
@@ -36,6 +36,15 @@ class SweepSummary(BaseModel):
     finding_count: int
 
 
+class ScannerState(BaseModel):
+    """What one kind of scan did in a Sweep."""
+
+    label: str
+    engine: str
+    engine_version: str
+    status: SweepStatus
+
+
 class FindingSummary(BaseModel):
     id: uuid.UUID
     asset_id: uuid.UUID
@@ -43,6 +52,9 @@ class FindingSummary(BaseModel):
     severity: Severity
     title: str
     rule_id: str
+    scanner: str
+    cve: str | None
+    cvss: float | None
     path: str
     line: int
     commit: str | None
@@ -60,6 +72,10 @@ class FindingSummary(BaseModel):
 class SweepDetail(SweepSummary):
     hub_id: uuid.UUID
     can_run: bool
+    scanners: list[ScannerState]
+    # Selected on the Asset, with no scanner yet. These were not scanned.
+    not_scanned: list[ScanType]
+    has_sbom: bool
     findings: list[FindingSummary]
 
 

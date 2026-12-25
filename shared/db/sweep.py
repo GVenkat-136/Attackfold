@@ -58,6 +58,7 @@ class ScannerRun(Base):
     raw: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     # Not every result was kept, so a missing finding does not mean it is fixed.
     truncated: Mapped[bool] = mapped_column(default=False, server_default=false())
+    sbom: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True))
 
 
 class Finding(Base):
@@ -73,6 +74,8 @@ class Finding(Base):
     severity: Mapped[str] = mapped_column(String(10))
     cwe: Mapped[str | None] = mapped_column(String(20))
     owasp: Mapped[str | None] = mapped_column(String(100))
+    cve: Mapped[str | None] = mapped_column(String(30))
+    cvss: Mapped[float | None]
     path: Mapped[str] = mapped_column(String(1000))
     line: Mapped[int]
     commit_sha: Mapped[str | None] = mapped_column(String(64))

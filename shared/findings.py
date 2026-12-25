@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,7 +29,10 @@ class FindingData(BaseModel):
     severity: Severity
     cwe: str | None = Field(default=None, max_length=20)
     owasp: str | None = Field(default=None, max_length=100)
+    cve: str | None = Field(default=None, max_length=30)
+    cvss: float | None = Field(default=None, ge=0, le=10)
     path: str = Field(max_length=1000)
+    # 0 when the finding is about a whole file.
     line: int = Field(ge=0)
     commit: str | None = Field(default=None, max_length=64)
     author: str | None = Field(default=None, max_length=200)
@@ -62,3 +66,5 @@ class ScannerOutput(BaseModel):
     engine_version: str = Field(max_length=50)
     findings: list[FindingData] = Field(max_length=5000)
     truncated: bool = False
+    # A CycloneDX document. Its size is limited with the rest of the output.
+    sbom: dict[str, Any] | None = None
