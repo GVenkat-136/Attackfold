@@ -32,6 +32,7 @@ from app.schemas.github import (
     RepositoryOption,
 )
 from app.schemas.hubs import HubDetail, PersonSummary
+from app.schemas.overview import ActivityEntry, HubAsset, OpenCounts
 from app.schemas.scopes import (
     ScopeDetail,
     ScopeMemberRequest,
@@ -80,6 +81,9 @@ MODELS: list[type[BaseModel]] = [
     StatusChange,
     FindingEventView,
     AssetOption,
+    OpenCounts,
+    HubAsset,
+    ActivityEntry,
 ]
 OUTPUT = ROOT / "web" / "src" / "types" / "api.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean"}

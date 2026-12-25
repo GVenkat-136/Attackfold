@@ -1,5 +1,5 @@
 import type { AssetSummary, HubSummary, ScopeSummary } from "../../types/api";
-import { ACCOUNT, hubHref, IN_PROGRESS, TESTING, visibleTo, WORKSPACE } from "../shell/navigation.ts";
+import { ACCOUNT, hubHref, IN_PROGRESS, LINKED, MANAGE, visibleTo, WORKSPACE } from "../shell/navigation.ts";
 
 export type SearchEntry = {
   id: string;
@@ -22,9 +22,9 @@ export function buildEntries(
 ): SearchEntry[] {
   const pages = hub
     ? [
-        ...visibleTo([...WORKSPACE, ...TESTING], hub.role).map((p) => entry("Page", p.label, hubHref(hub.id, p.path))),
+        ...visibleTo([...WORKSPACE, ...MANAGE, ...LINKED], hub.role).map((p) => entry("Page", p.label, hubHref(hub.id, p.path))),
         ...visibleTo(IN_PROGRESS, hub.role).map((p) =>
-          entry("Development in Progress", p.label, hubHref(hub.id, p.path)),
+          entry("Coming Soon", p.label, hubHref(hub.id, p.path)),
         ),
       ]
     : [];

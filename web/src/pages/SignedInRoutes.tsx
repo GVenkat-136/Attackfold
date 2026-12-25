@@ -10,6 +10,8 @@ import { PreferencesPage } from "./account/PreferencesPage";
 import { ProfilePage } from "./account/ProfilePage";
 import { SettingsPage } from "./account/SettingsPage";
 import { AssetPage } from "./asset/AssetPage";
+import { ActivityPage } from "./hub/ActivityPage";
+import { AssetsPage } from "./hub/AssetsPage";
 import { FeaturePage } from "./hub/FeaturePage";
 import { FEATURES, type FeatureName } from "./hub/features";
 import { FindingsPage } from "./hub/FindingsPage";
@@ -46,6 +48,8 @@ export function SignedInRoutes({ initial }: { initial: MeResponse }) {
             <Route path="hubs/:hubId/members" element={<MembersPage />} />
             <Route path="hubs/:hubId/plan" element={<PlanPage />} />
             <Route path="hubs/:hubId/integrations" element={<IntegrationsPage />} />
+            <Route path="hubs/:hubId/assets" element={<AssetsPage />} />
+            <Route path="hubs/:hubId/activity" element={<ActivityPage />} />
             <Route path="hubs/:hubId/sweeps" element={<SweepsPage />} />
             <Route path="hubs/:hubId/findings" element={<FindingsPage />} />
             <Route path="sweeps/:sweepId" element={<SweepPage />} />

@@ -66,6 +66,11 @@ export function HubPage() {
       {form === "rename" && (
         <NameForm label="Hub Name" action="Save Name" initialName={detail.name} onSave={rename} onCancel={() => setForm(null)} />
       )}
+      <nav aria-label="All results" className="flex flex-wrap gap-4">
+        <Link href={`/hubs/${hubId}/assets`}>All Assets</Link>
+        <Link href={`/hubs/${hubId}/findings`}>All Findings</Link>
+        <Link href={`/hubs/${hubId}/sweeps`}>All Sweeps</Link>
+      </nav>
       <section aria-labelledby="scopes-heading" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Heading level={2} id="scopes-heading">

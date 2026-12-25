@@ -2,6 +2,9 @@ import type { IconName } from "./navigation";
 
 // Small outline icons of our own, so no icon package is needed.
 const PATHS: Record<IconName, string> = {
+  assets: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
+  activity: "M3 12h4l3-7 4 14 3-7h4",
+  reports: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7",
   overview: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   members: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5",
   plan: "M3 6h18v12H3zM3 10h18M7 14.5h4",

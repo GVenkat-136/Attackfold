@@ -7,27 +7,31 @@ import {
   hubHref,
   hubIdFrom,
   IN_PROGRESS,
-  TESTING,
+  LINKED,
+  MANAGE,
   isActive,
   visibleTo,
   WORKSPACE,
 } from "../src/features/shell/navigation.ts";
 
 const labels = (role: "owner" | "operator" | "auditor") =>
-  visibleTo([...WORKSPACE, ...TESTING, ...IN_PROGRESS], role).map((entry) => entry.label);
+  visibleTo([...WORKSPACE, ...MANAGE, ...IN_PROGRESS], role).map((entry) => entry.label);
 
 test("only a Hub Owner is offered owner screens", () => {
   assert.ok(labels("owner").includes("Members"));
   for (const role of ["operator", "auditor"] as const) {
-    assert.deepEqual(labels(role), ["Overview", "Sweeps", "Findings", "Fix Pull Requests", "Assistant"]);
+    assert.deepEqual(labels(role), ["Overview", "Activity", "Reports", "Fix Pull Requests", "Assistant"]);
   }
 });
 
 test("one menu item is highlighted for each address", () => {
   const active = (pathname: string) =>
-    [...WORKSPACE, ...TESTING, ...IN_PROGRESS].filter((entry) => isActive(pathname, "h1", entry.path)).map((e) => e.label);
+    [...WORKSPACE, ...MANAGE, ...IN_PROGRESS].filter((entry) => isActive(pathname, "h1", entry.path)).map((e) => e.label);
   assert.deepEqual(active(hubHref("h1", "")), ["Overview"]);
-  assert.deepEqual(active("/hubs/h1/findings"), ["Findings"]);
+  assert.deepEqual(active("/hubs/h1/activity"), ["Activity"]);
+  // Reached from the Overview, so nothing in the sidebar claims them.
+  assert.deepEqual(active("/hubs/h1/findings"), []);
+  assert.ok(LINKED.some((entry) => entry.path === "findings"));
   // Scope and Asset pages highlight their Scope in the nested list instead.
   assert.deepEqual(active("/scopes/s1/members"), []);
   assert.deepEqual(active("/profile"), []);

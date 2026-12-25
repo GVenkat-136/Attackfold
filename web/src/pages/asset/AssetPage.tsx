@@ -7,6 +7,7 @@ import { useNavigate, useParams } from "react-router";
 
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
+import { AssetFindings } from "../../features/assets/AssetFindings";
 import { AssetForm } from "../../features/assets/AssetForm";
 import { KIND_NAMES, PLATFORM_OPTIONS, SCAN_NAMES } from "../../features/assets/assetOptions";
 import { ProofPanel } from "../../features/assets/ProofPanel";
@@ -24,6 +25,8 @@ export function AssetPage() {
   const [isEditing, setEditing] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Goes up when a Sweep ends, so the findings below load again.
+  const [swept, setSwept] = useState(0);
 
   useShowHub(asset.result?.ok ? asset.result.data.hub_id : null);
   const { me } = useWorkspace();
@@ -92,7 +95,14 @@ export function AssetPage() {
         <ProofPanel assetId={detail.id} proof={detail.proof} canManage={detail.can_manage} onChange={asset.reload} />
       )}
       {detail.kind === "repository" && detail.scan_types.some((type) => SCANNABLE.includes(type)) && !isEditing && (
-        <SweepPanel assetId={detail.id} canRun={detail.can_manage} />
+        <>
+          <SweepPanel
+            assetId={detail.id}
+            canRun={detail.can_manage}
+            onSweepEnd={() => setSwept((count) => count + 1)}
+          />
+          <AssetFindings hubId={detail.hub_id} assetId={detail.id} version={swept} />
+        </>
       )}
       <AlertDialog
         isOpen={isDeleting}

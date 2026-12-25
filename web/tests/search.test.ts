@@ -19,6 +19,6 @@ test("Scopes and Assets are found by name, whatever the case", () => {
 
 test("owner screens are not offered to others, and unbuilt ones say so", () => {
   assert.deepEqual(matching(entries, "members"), []);
-  assert.equal(matching(entries, "assistant")[0]?.auxiliaryData.kind, "Development in Progress");
+  assert.equal(matching(entries, "assistant")[0]?.auxiliaryData.kind, "Coming Soon");
   assert.equal(matching(entries, "findings")[0]?.auxiliaryData.kind, "Page");
 });

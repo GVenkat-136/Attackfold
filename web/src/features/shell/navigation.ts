@@ -3,6 +3,7 @@ import type { Role } from "../../types/api";
 export type IconName =
   | "overview" | "members" | "plan" | "integrations" | "sweeps"
   | "findings" | "fixes" | "assistant" | "profile"
+  | "assets" | "activity" | "reports"
   | "scopes" | "search" | "bell"
   | "settings" | "preferences" | "help" | "plus" | "chevrons";
 
@@ -14,23 +15,30 @@ export type NavEntry = {
   ownerOnly?: boolean;
 };
 
-// Screens follow docs/UX-and-Screen-Design-Document.md.
+// Screens follow docs/UX-and-Screen-Design-Document.md. Scopes sit under Overview.
 export const WORKSPACE: NavEntry[] = [
   { path: "", label: "Overview", icon: "overview" },
+  { path: "activity", label: "Activity", icon: "activity" },
+];
+
+export const MANAGE: NavEntry[] = [
   { path: "members", label: "Members", icon: "members", ownerOnly: true },
   { path: "plan", label: "Plan and Usage", icon: "plan", ownerOnly: true },
   { path: "integrations", label: "Integrations", icon: "integrations", ownerOnly: true },
 ];
 
-export const TESTING: NavEntry[] = [
-  { path: "sweeps", label: "Sweeps", icon: "sweeps" },
-  { path: "findings", label: "Findings", icon: "findings" },
-];
-
 /** Screens with nothing working behind them yet. */
 export const IN_PROGRESS: NavEntry[] = [
+  { path: "reports", label: "Reports", icon: "reports" },
   { path: "fixes", label: "Fix Pull Requests", icon: "fixes" },
   { path: "assistant", label: "Assistant", icon: "assistant" },
+];
+
+/** Reached from the Overview and from search, not from the sidebar. */
+export const LINKED: NavEntry[] = [
+  { path: "assets", label: "Assets", icon: "assets" },
+  { path: "findings", label: "Findings", icon: "findings" },
+  { path: "sweeps", label: "Sweeps", icon: "sweeps" },
 ];
 
 /** Reached from the account menu at the bottom of the sidebar. */
@@ -72,7 +80,7 @@ export function defaultCrumbs(pathname: string, hub?: { id: string; name: string
   if (pathname === "/hubs/new") return [{ label: "Create a Hub" }];
   if (!hub) return [];
   const home = { label: hub.name, href: hubHref(hub.id, "") };
-  const entry = [...WORKSPACE, ...TESTING, ...IN_PROGRESS].find(
+  const entry = [...WORKSPACE, ...MANAGE, ...IN_PROGRESS, ...LINKED].find(
     (item) => item.path && pathname === hubHref(hub.id, item.path),
   );
   if (entry) return [home, { label: entry.label }];

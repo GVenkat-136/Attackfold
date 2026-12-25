@@ -2,7 +2,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import type { SweepDetail, SweepSummary } from "../../types/api";
@@ -15,14 +15,22 @@ import { SweepRows } from "./SweepRows";
 import { usePolling } from "./usePolling";
 import { DEFAULT_BRANCH, VersionPicker } from "./VersionPicker";
 
-export function SweepPanel({ assetId, canRun }: { assetId: string; canRun: boolean }) {
+type Props = { assetId: string; canRun: boolean; onSweepEnd: () => void };
+
+export function SweepPanel({ assetId, canRun, onSweepEnd }: Props) {
   const path = `/api/v1/assets/${assetId}/sweeps`;
   const sweeps = useResource<SweepSummary[]>(path);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [versions, setVersions] = useState<string[]>([DEFAULT_BRANCH]);
-  usePolling(sweeps.result?.ok === true && sweeps.result.data.some((s) => isWaiting(s.status)), sweeps.reload);
+  const waiting = sweeps.result?.ok ? sweeps.result.data.filter((s) => isWaiting(s.status)).length : 0;
+  usePolling(waiting > 0, sweeps.reload);
+  const before = useRef(0);
+  useEffect(() => {
+    if (waiting < before.current) onSweepEnd();
+    before.current = waiting;
+  }, [waiting, onSweepEnd]);
 
   if (!sweeps.result) return <Loading />;
   if (!sweeps.result.ok) return <LoadError {...sweeps.result} onRetry={() => void sweeps.reload()} />;

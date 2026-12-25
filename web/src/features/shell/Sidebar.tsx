@@ -16,7 +16,7 @@ import {
   activeScopeId,
   hubHref,
   IN_PROGRESS,
-  TESTING,
+  MANAGE,
   isActive,
   visibleTo,
   WORKSPACE,
@@ -71,8 +71,10 @@ export function Sidebar() {
         )}
         {items(workspace)}
       </SideNavSection>
-      <SideNavSection title="Testing">{items(TESTING)}</SideNavSection>
-      <SideNavSection title="Development in Progress">{items(IN_PROGRESS)}</SideNavSection>
+      {hub && visibleTo(MANAGE, hub.role).length > 0 && (
+        <SideNavSection title="Manage">{items(MANAGE)}</SideNavSection>
+      )}
+      <SideNavSection title="Coming Soon">{items(IN_PROGRESS)}</SideNavSection>
     </SideNav>
   );
 }
@@ -82,7 +84,7 @@ function Mark() {
   return (
     <span
       aria-hidden="true"
-      className="flex size-7 items-center justify-center rounded-md border border-border font-bold text-primary"
+      className="flex size-7 items-center justify-center rounded-md bg-accent font-bold text-on-accent"
     >
       A
     </span>

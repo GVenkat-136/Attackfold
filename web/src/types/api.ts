@@ -6,6 +6,13 @@ export interface AccountChoice {
   repository_count: number;
 }
 
+export interface ActivityEntry {
+  at: string;
+  actor: string;
+  message: string;
+  link: string | null;
+}
+
 export interface AssetCreate {
   name: string;
   target: string;
@@ -125,6 +132,18 @@ export interface GitHubStatus {
   connections: Connection[];
 }
 
+export interface HubAsset {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  scope_id: string;
+  scope_name: string;
+  last_sweep_id: string | null;
+  last_sweep_status: SweepStatus | null;
+  last_sweep_at: string | null;
+  open_findings: OpenCounts;
+}
+
 export interface HubDetail {
   id: string;
   name: string;
@@ -150,6 +169,14 @@ export interface MeResponse {
 
 export interface NameRequest {
   name: string;
+}
+
+export interface OpenCounts {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  info: number;
 }
 
 export interface PersonSummary {

@@ -1,4 +1,9 @@
 export const FEATURES = {
+  reports: {
+    title: "Reports",
+    summary: "Attackfold cannot create reports yet.",
+    planned: ["Download a Sweep as PDF or DOCX", "Export findings as JSON or SARIF"],
+  },
   fixes: {
     title: "Fix Pull Requests",
     summary: "Attackfold cannot open pull requests yet.",
