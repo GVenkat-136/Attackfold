@@ -5,8 +5,10 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState, type FormEvent } from "react";
 
-import type { AssetCreate, AssetKind, ScanType } from "../../types/api";
+import type { AssetCreate, AssetKind, Environment, Exposure, ScanType } from "../../types/api";
 import {
+  ENVIRONMENT_NAMES,
+  EXPOSURE_NAMES,
   KIND_NAMES,
   KIND_SCANS,
   PLATFORM_OPTIONS,
@@ -32,6 +34,8 @@ const EMPTY: AssetCreate = {
   platform: null,
   scan_types: KIND_SCANS.repository,
   verify_secrets: false,
+  environment: null,
+  exposure: null,
 };
 
 export function AssetForm({ initial, action, onSave, onCancel, scopeId }: Props) {
@@ -89,6 +93,28 @@ export function AssetForm({ initial, action, onSave, onCancel, scopeId }: Props)
         onChange={(target) => set({ target })}
         description="Do not include passwords, tokens or keys."
       />
+      {/* Branches and tags already tell a repository's versions apart. */}
+      {asset.kind !== "repository" && (
+        <>
+          <Selector
+            label="Environment"
+            placeholder="Not set"
+            hasClear
+            options={Object.entries(ENVIRONMENT_NAMES).map(([value, label]) => ({ value, label }))}
+            value={asset.environment ?? null}
+            onChange={(value) => set({ environment: value as Environment | null })}
+          />
+          <Selector
+            label="Exposure"
+            description="Who can reach it."
+            placeholder="Not set"
+            hasClear
+            options={Object.entries(EXPOSURE_NAMES).map(([value, label]) => ({ value, label }))}
+            value={asset.exposure ?? null}
+            onChange={(value) => set({ exposure: value as Exposure | null })}
+          />
+        </>
+      )}
       <CheckboxList
         label="Scan Types"
         value={asset.scan_types}

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router";
 
-export type OpenRequest = "scope" | "asset";
+export type OpenRequest = "asset";
 
 /** Opens a form when a quick action asked for it. */
 export function useOpenRequest(form: OpenRequest, open: () => void): void {

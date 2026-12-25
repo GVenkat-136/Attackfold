@@ -6,7 +6,7 @@ from app.auth.dependencies import CurrentUser, Database, require_same_origin
 from app.core.permissions import hub_access, require
 from app.schemas.common import NameRequest
 from app.schemas.hubs import HubDetail, HubSummary, PersonSummary
-from app.schemas.scopes import ScopeDetail, ScopeSummary
+from app.schemas.scopes import ScopeDetail, ScopeRequest, ScopeSummary
 from app.services import hubs, scopes
 from app.services.audit import record
 
@@ -60,12 +60,14 @@ def list_scopes(hub_id: uuid.UUID, user: CurrentUser, db: Database) -> list[Scop
 
 @router.post("/{hub_id}/scopes", status_code=201, dependencies=SAME_ORIGIN)
 def create_scope(
-    hub_id: uuid.UUID, body: NameRequest, user: CurrentUser, db: Database
+    hub_id: uuid.UUID, body: ScopeRequest, user: CurrentUser, db: Database
 ) -> ScopeDetail:
     access = hub_access(db, user, hub_id)
     require(access.can_create_scope, "Only an Owner or Operator can create a Scope.")
     try:
-        created = scopes.create_scope(db, user.id, access, body.name)
+        created = scopes.create_scope(db, user.id, access, body)
     except scopes.NameTaken as error:
         raise HTTPException(409, "This Hub already has a Scope with that name.") from error
-    return scopes.describe_scope(created)
+    except scopes.NotAContact as error:
+        raise HTTPException(409, "The security contact must be a member of this Scope.") from error
+    return scopes.describe_scope(db, created)

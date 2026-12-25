@@ -6,8 +6,13 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
 from app.core.permissions import ScopeAccess, require, scope_access
-from app.schemas.common import NameRequest
-from app.schemas.scopes import ScopeDetail, ScopeMemberRequest, ScopeMemberSummary
+from app.schemas.scopes import (
+    ContactOption,
+    ScopeDetail,
+    ScopeMemberRequest,
+    ScopeMemberSummary,
+    ScopeRequest,
+)
 from app.services import scopes
 from shared.db import User
 
@@ -22,6 +27,16 @@ def managed_scope(db: Database, user: User, scope_id: uuid.UUID) -> ScopeAccess:
 
 
 @contextmanager
+def scope_errors() -> Iterator[None]:
+    try:
+        yield
+    except scopes.NameTaken as error:
+        raise HTTPException(409, "This Hub already has a Scope with that name.") from error
+    except scopes.NotAContact as error:
+        raise HTTPException(409, "The security contact must be a member of this Scope.") from error
+
+
+@contextmanager
 def member_errors() -> Iterator[None]:
     try:
         yield
@@ -33,20 +48,25 @@ def member_errors() -> Iterator[None]:
 
 @router.get("/{scope_id}")
 def read_scope(scope_id: uuid.UUID, user: CurrentUser, db: Database) -> ScopeDetail:
-    return scopes.describe_scope(scope_access(db, user, scope_id))
+    return scopes.describe_scope(db, scope_access(db, user, scope_id))
 
 
 @router.patch("/{scope_id}", dependencies=SAME_ORIGIN)
-def rename_scope(
-    scope_id: uuid.UUID, body: NameRequest, user: CurrentUser, db: Database
+def update_scope(
+    scope_id: uuid.UUID, body: ScopeRequest, user: CurrentUser, db: Database
 ) -> ScopeDetail:
     access = scope_access(db, user, scope_id)
     require(access.can_rename, "Your role in this Scope is read only.")
-    try:
-        scopes.rename_scope(db, user.id, access, body.name)
-    except scopes.NameTaken as error:
-        raise HTTPException(409, "This Hub already has a Scope with that name.") from error
-    return scopes.describe_scope(access)
+    with scope_errors():
+        scopes.update_scope(db, user.id, access, body)
+    return scopes.describe_scope(db, access)
+
+
+@router.get("/{scope_id}/contacts")
+def list_contacts(scope_id: uuid.UUID, user: CurrentUser, db: Database) -> list[ContactOption]:
+    access = scope_access(db, user, scope_id)
+    require(access.can_rename, "Your role in this Scope is read only.")
+    return scopes.contacts(db, access.scope)
 
 
 @router.get("/{scope_id}/members")

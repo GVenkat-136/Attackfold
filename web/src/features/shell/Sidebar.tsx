@@ -1,11 +1,13 @@
 import { Selector } from "@astryxdesign/core/Selector";
 import {
   SideNav,
+  SideNavCollapseButton,
   SideNavHeading,
   SideNavItem,
   SideNavSection,
   useSideNavCollapse,
 } from "@astryxdesign/core/SideNav";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { setPreferences, usePreferences } from "../preferences/preferences";
@@ -22,6 +24,7 @@ import {
   WORKSPACE,
   type NavEntry,
 } from "./navigation";
+import { loadRecent, opened, saveRecent, sidebarScopes } from "./scopeList";
 import { useWorkspace } from "./workspace";
 
 export function Sidebar() {
@@ -30,6 +33,37 @@ export function Sidebar() {
   const scopeId = activeScopeId(pathname, crumbs);
   const { sidebar } = usePreferences();
   const isTablet = useMediaQuery("(min-width: 768px) and (max-width: 1023px)");
+
+  const isCollapsed = sidebar === "auto" ? isTablet : sidebar === "collapsed";
+  const [recent, setRecent] = useState(loadRecent);
+  useEffect(() => {
+    if (!scopeId) return;
+    setRecent((before) => {
+      const next = opened(before, scopeId);
+      saveRecent(next);
+      return next;
+    });
+  }, [scopeId]);
+  const canCreate = hub !== undefined && hub.role !== "auditor";
+  const listed = sidebarScopes(scopes, recent);
+
+  // The button moves when the sidebar changes width. Keyboard focus moves with it.
+  const toggled = useRef(false);
+  useEffect(() => {
+    if (!toggled.current) return;
+    toggled.current = false;
+    if (document.activeElement === document.body) {
+      document.querySelector<HTMLElement>('[aria-label="Toggle sidebar"]')?.focus();
+    }
+  }, [isCollapsed]);
+  const collapsible = {
+    isCollapsed,
+    onCollapsedChange: (next: boolean) => {
+      toggled.current = true;
+      setPreferences({ sidebar: next ? "collapsed" : "open" });
+    },
+  };
+  const toggle = <SideNavCollapseButton collapsible={collapsible} size="sm" label="Toggle sidebar" />;
 
   const items = (entries: NavEntry[]) =>
     hub &&
@@ -46,20 +80,39 @@ export function Sidebar() {
 
   return (
     <SideNav
-      collapsible={{
-        isCollapsed: sidebar === "auto" ? isTablet : sidebar === "collapsed",
-        onCollapsedChange: (isCollapsed) =>
-          setPreferences({ sidebar: isCollapsed ? "collapsed" : "open" }),
-      }}
-      header={<SideNavHeading heading="Attackfold" headingHref="/" icon={<Mark />} />}
+      // The button sits beside the logo, so the built-in one at the bottom is off.
+      collapsible={{ ...collapsible, hasButton: false }}
+      header={
+        <div className="flex flex-col items-center gap-1 border-b border-border pb-2">
+          <div className="w-full">
+            <SideNavHeading
+              heading="Attackfold"
+              subheading="Find and fix security risks"
+              headingHref="/"
+              icon={<Mark />}
+              headerEndContent={toggle}
+            />
+          </div>
+          {/* The heading drops its end content in the narrow rail, so it goes underneath. */}
+          {isCollapsed && toggle}
+        </div>
+      }
       topContent={<HubSwitcher />}
       footer={<AccountMenu />}
     >
       <SideNavSection title="Workspace">
         {items(overview ? [overview] : [])}
-        {scopes.length > 0 && (
+        {(scopes.length > 0 || canCreate) && (
           <SideNavItem label="Scopes" icon={<NavIcon name="scopes" />}>
-            {scopes.map((scope) => (
+            {canCreate && (
+              <SideNavItem
+                label="New Scope"
+                icon={<NavIcon name="plus" />}
+                href={`/hubs/${hub.id}/scopes/new`}
+                isSelected={pathname === `/hubs/${hub.id}/scopes/new`}
+              />
+            )}
+            {listed.map((scope) => (
               <SideNavItem
                 key={scope.id}
                 label={scope.name}
@@ -67,6 +120,9 @@ export function Sidebar() {
                 isSelected={scope.id === scopeId}
               />
             ))}
+            {hub && scopes.length > listed.length && (
+              <SideNavItem label={`All Scopes (${scopes.length})`} href={hubHref(hub.id, "")} />
+            )}
           </SideNavItem>
         )}
         {items(workspace)}

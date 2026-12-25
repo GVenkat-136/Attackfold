@@ -19,6 +19,8 @@ export interface AssetCreate {
   platform: string | null;
   scan_types: ScanType[];
   verify_secrets: boolean;
+  environment: Environment | null;
+  exposure: Exposure | null;
   kind: AssetKind;
 }
 
@@ -28,6 +30,8 @@ export interface AssetDetail {
   kind: AssetKind;
   target: string;
   verification_status: VerificationStatus | null;
+  environment: Environment | null;
+  exposure: Exposure | null;
   platform: string | null;
   scan_types: ScanType[];
   verify_secrets: boolean;
@@ -51,6 +55,8 @@ export interface AssetSummary {
   kind: AssetKind;
   target: string;
   verification_status: VerificationStatus | null;
+  environment: Environment | null;
+  exposure: Exposure | null;
 }
 
 export interface AssetUpdate {
@@ -59,6 +65,8 @@ export interface AssetUpdate {
   platform: string | null;
   scan_types: ScanType[];
   verify_secrets: boolean;
+  environment: Environment | null;
+  exposure: Exposure | null;
 }
 
 export interface Choice {
@@ -74,6 +82,8 @@ export interface Comparison {
   not_compared: FindingSummary[];
 }
 
+export type Compliance = "owasp_top_10" | "pci_dss" | "soc_2" | "iso_27001" | "hipaa" | "gdpr";
+
 export interface ConnectRequest {
   install: boolean;
 }
@@ -84,6 +94,19 @@ export interface Connection {
   repository_count: number;
   updated_at: string;
 }
+
+export interface ContactOption {
+  id: string;
+  name: string;
+}
+
+export type Criticality = "critical" | "high" | "medium" | "low";
+
+export type DataType = "personal" | "payment" | "health" | "credentials" | "none";
+
+export type Environment = "production" | "staging" | "testing" | "development";
+
+export type Exposure = "internet" | "internal";
 
 export interface FindingEventView {
   at: string;
@@ -136,6 +159,8 @@ export interface HubAsset {
   id: string;
   name: string;
   kind: AssetKind;
+  environment: Environment | null;
+  exposure: Exposure | null;
   scope_id: string;
   scope_name: string;
   last_sweep_id: string | null;
@@ -161,6 +186,8 @@ export interface HubSummary {
   plan: string;
   trial_ends_at: string | null;
 }
+
+export type Lifecycle = "development" | "live" | "retiring";
 
 export interface MeResponse {
   user: UserSummary;
@@ -222,11 +249,19 @@ export interface ScopeDetail {
   id: string;
   name: string;
   role: Role;
+  criticality: Criticality | null;
   hub_id: string;
   hub_name: string;
   can_rename: boolean;
   can_manage_members: boolean;
   can_manage_assets: boolean;
+  description: string;
+  lifecycle: Lifecycle | null;
+  data_types: DataType[];
+  compliance: Compliance[];
+  tags: string[];
+  contact_id: string | null;
+  contact_name: string | null;
 }
 
 export interface ScopeMemberRequest {
@@ -242,10 +277,22 @@ export interface ScopeMemberSummary {
   is_hub_owner: boolean;
 }
 
+export interface ScopeRequest {
+  name: string;
+  description: string;
+  criticality: Criticality | null;
+  lifecycle: Lifecycle | null;
+  data_types: DataType[];
+  compliance: Compliance[];
+  tags: string[];
+  contact_id: string | null;
+}
+
 export interface ScopeSummary {
   id: string;
   name: string;
   role: Role;
+  criticality: Criticality | null;
 }
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";

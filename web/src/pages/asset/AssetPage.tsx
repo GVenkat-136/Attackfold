@@ -9,7 +9,7 @@ import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
 import { AssetFindings } from "../../features/assets/AssetFindings";
 import { AssetForm } from "../../features/assets/AssetForm";
-import { KIND_NAMES, PLATFORM_OPTIONS, SCAN_NAMES } from "../../features/assets/assetOptions";
+import { KIND_NAMES, placeText, PLATFORM_OPTIONS, SCAN_NAMES } from "../../features/assets/assetOptions";
 import { ProofPanel } from "../../features/assets/ProofPanel";
 import { SCANNABLE } from "../../features/sweeps/labels";
 import { SweepPanel } from "../../features/sweeps/SweepPanel";
@@ -36,8 +36,8 @@ export function AssetPage() {
   const detail = asset.result.data;
   const platform = PLATFORM_OPTIONS[detail.kind]?.find((o) => o.value === detail.platform)?.label;
 
-  async function save({ name, target, platform, scan_types, verify_secrets }: AssetCreate) {
-    const body = { name, target, platform, scan_types, verify_secrets };
+  async function save({ name, target, platform, scan_types, verify_secrets, environment, exposure }: AssetCreate) {
+    const body = { name, target, platform, scan_types, verify_secrets, environment, exposure };
     const result = await request(`/api/v1/assets/${assetId}`, "PATCH", body);
     if (!result.ok) return result.message;
     await asset.reload();
@@ -69,6 +69,7 @@ export function AssetPage() {
             <Text color="secondary">
               {KIND_NAMES[detail.kind]}
               {platform && `, ${platform}`}
+              {placeText(detail) && `. ${placeText(detail)}`}
             </Text>
             <Text wordBreak="break-all">{detail.target}</Text>
             <Text color="secondary">

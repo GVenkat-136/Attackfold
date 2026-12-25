@@ -4,7 +4,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useParams } from "react-router";
 
 import { useResource } from "../../features/api/useResource";
-import { KIND_NAMES } from "../../features/assets/assetOptions";
+import { KIND_NAMES, placeText } from "../../features/assets/assetOptions";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useWorkspace } from "../../features/shell/workspace";
@@ -63,6 +63,7 @@ export function AssetsPage() {
                 <Link href={`/assets/${asset.id}`}>{asset.name}</Link>
                 <Text type="supporting" color="secondary">
                   {KIND_NAMES[asset.kind]} in {asset.scope_name}
+                  {placeText(asset) && `. ${placeText(asset)}`}
                 </Text>
               </div>
               <div className="flex flex-col items-start gap-1 sm:items-end">

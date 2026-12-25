@@ -4,7 +4,14 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.schemas.common import Name
-from shared.db import AssetKind, ScanType, VerificationMethod, VerificationStatus
+from shared.db import (
+    AssetKind,
+    Environment,
+    Exposure,
+    ScanType,
+    VerificationMethod,
+    VerificationStatus,
+)
 
 
 class AssetUpdate(BaseModel):
@@ -14,6 +21,9 @@ class AssetUpdate(BaseModel):
     scan_types: list[ScanType] = Field(max_length=8)
     # Ask each provider whether a found secret still works. This signs in with it.
     verify_secrets: bool = False
+    # Ignored for repositories.
+    environment: Environment | None = None
+    exposure: Exposure | None = None
 
 
 class AssetCreate(AssetUpdate):
@@ -27,6 +37,8 @@ class AssetSummary(BaseModel):
     target: str
     # Null for kinds that need no ownership proof.
     verification_status: VerificationStatus | None
+    environment: Environment | None
+    exposure: Exposure | None
 
 
 class Proof(BaseModel):

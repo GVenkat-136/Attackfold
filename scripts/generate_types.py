@@ -34,9 +34,11 @@ from app.schemas.github import (
 from app.schemas.hubs import HubDetail, PersonSummary
 from app.schemas.overview import ActivityEntry, HubAsset, OpenCounts
 from app.schemas.scopes import (
+    ContactOption,
     ScopeDetail,
     ScopeMemberRequest,
     ScopeMemberSummary,
+    ScopeRequest,
     ScopeSummary,
 )
 from app.schemas.sweeps import (
@@ -84,6 +86,8 @@ MODELS: list[type[BaseModel]] = [
     OpenCounts,
     HubAsset,
     ActivityEntry,
+    ScopeRequest,
+    ContactOption,
 ]
 OUTPUT = ROOT / "web" / "src" / "types" / "api.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean"}

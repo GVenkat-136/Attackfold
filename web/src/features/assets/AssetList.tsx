@@ -12,7 +12,7 @@ import { useResource } from "../api/useResource";
 import { LoadError, Loading } from "../shell/States";
 import { useOpenRequest } from "../shell/useOpenRequest";
 import { AssetForm } from "./AssetForm";
-import { KIND_NAMES, PROOF_NAMES } from "./assetOptions";
+import { KIND_NAMES, placeText, PROOF_NAMES } from "./assetOptions";
 
 export function AssetList({ scopeId, canManage }: { scopeId: string; canManage: boolean }) {
   const path = `/api/v1/scopes/${scopeId}/assets`;
@@ -61,6 +61,7 @@ export function AssetList({ scopeId, canManage }: { scopeId: string; canManage: 
               <Link href={`/assets/${asset.id}`}>{asset.name}</Link>
               <Text color="secondary">
                 {KIND_NAMES[asset.kind]}
+                {placeText(asset) && `. ${placeText(asset)}`}
                 {asset.verification_status && `. ${PROOF_NAMES[asset.verification_status]}`}
               </Text>
             </div>

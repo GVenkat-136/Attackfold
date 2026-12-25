@@ -1,4 +1,26 @@
-import type { AssetKind, ScanType, VerificationStatus } from "../../types/api";
+import type { AssetKind, Environment, Exposure, ScanType, VerificationStatus } from "../../types/api";
+
+export const ENVIRONMENT_NAMES: Record<Environment, string> = {
+  production: "Production",
+  staging: "Staging",
+  testing: "Testing",
+  development: "Development",
+};
+
+export const EXPOSURE_NAMES: Record<Exposure, string> = {
+  internet: "Internet",
+  internal: "Internal Only",
+};
+
+/** "Production, Internet", or nothing when neither is set. */
+export function placeText(asset: { environment?: Environment | null; exposure?: Exposure | null }) {
+  return [
+    asset.environment && ENVIRONMENT_NAMES[asset.environment],
+    asset.exposure && EXPOSURE_NAMES[asset.exposure],
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
 
 export const KIND_NAMES: Record<AssetKind, string> = {
   repository: "Repository",

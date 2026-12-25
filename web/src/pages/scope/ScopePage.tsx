@@ -7,17 +7,18 @@ import { useParams } from "react-router";
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
 import { AssetList } from "../../features/assets/AssetList";
-import { NameForm } from "../../features/shell/NameForm";
+import { EditScope } from "../../features/scopes/EditScope";
+import { ScopeFacts } from "../../features/scopes/ScopeFacts";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { ROLE_NAMES } from "../../features/shell/roles";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useShowHub, useWorkspace } from "../../features/shell/workspace";
-import type { ScopeDetail } from "../../types/api";
+import type { ScopeDetail, ScopeRequest } from "../../types/api";
 
 export function ScopePage() {
   const scopeId = encodeURIComponent(useParams().scopeId ?? "");
   const scope = useResource<ScopeDetail>(`/api/v1/scopes/${scopeId}`);
-  const [isRenaming, setRenaming] = useState(false);
+  const [isEditing, setEditing] = useState(false);
 
   const { reloadScopes } = useWorkspace();
   useShowHub(scope.result?.ok ? scope.result.data.hub_id : null);
@@ -26,11 +27,11 @@ export function ScopePage() {
   if (!scope.result.ok) return <LoadError {...scope.result} onRetry={() => void scope.reload()} />;
   const detail = scope.result.data;
 
-  async function rename(name: string) {
-    const result = await request(`/api/v1/scopes/${scopeId}`, "PATCH", { name });
+  async function save(changes: ScopeRequest) {
+    const result = await request(`/api/v1/scopes/${scopeId}`, "PATCH", changes);
     if (!result.ok) return result.message;
     await Promise.all([scope.reload(), reloadScopes()]);
-    setRenaming(false);
+    setEditing(false);
     return null;
   }
 
@@ -42,15 +43,17 @@ export function ScopePage() {
         meta={<Text color="secondary">Your role: {ROLE_NAMES[detail.role]}.</Text>}
         actions={
           <>
-            {detail.can_rename && !isRenaming && (
-              <Button label="Rename Scope" size="sm" onClick={() => setRenaming(true)} />
+            {detail.can_rename && !isEditing && (
+              <Button label="Edit Scope" size="sm" onClick={() => setEditing(true)} />
             )}
             {detail.can_manage_members && <Link href={`/scopes/${detail.id}/members`}>Manage Members</Link>}
           </>
         }
       />
-      {isRenaming && (
-        <NameForm label="Scope Name" action="Save Name" initialName={detail.name} onSave={rename} onCancel={() => setRenaming(false)} />
+      {isEditing ? (
+        <EditScope scope={detail} onSave={save} onCancel={() => setEditing(false)} />
+      ) : (
+        <ScopeFacts scope={detail} />
       )}
       <AssetList scopeId={detail.id} canManage={detail.can_manage_assets} />
     </>

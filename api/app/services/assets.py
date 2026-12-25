@@ -14,6 +14,7 @@ from app.services.audit import record
 from app.services.plans import effective_plan
 from shared.db import (
     Asset,
+    AssetKind,
     AuditLog,
     Hub,
     Plan,
@@ -96,7 +97,19 @@ def summarise(asset: Asset) -> AssetSummary:
         kind=asset.kind,
         target=asset.target,
         verification_status=_status(asset),
+        environment=asset.environment,
+        exposure=asset.exposure,
     )
+
+
+def _place(asset: Asset, body: AssetUpdate) -> None:
+    """Where it runs. A change that does not mention it leaves it alone."""
+    if asset.kind is AssetKind.REPOSITORY:
+        return
+    if "environment" in body.model_fields_set:
+        asset.environment = body.environment
+    if "exposure" in body.model_fields_set:
+        asset.exposure = body.exposure
 
 
 def describe(asset: Asset, access: ScopeAccess) -> AssetDetail:
@@ -176,6 +189,7 @@ def create_asset(db: Session, user_id: uuid.UUID, access: ScopeAccess, body: Ass
         verify_secrets=_verify_secrets(body, scan_types),
         verification_token=secrets.token_urlsafe(32),
     )
+    _place(asset, body)
     db.add(asset)
     _save(db)
     detail = {
@@ -202,6 +216,7 @@ def update_asset(db: Session, user_id: uuid.UUID, asset: Asset, body: AssetUpdat
     asset.scan_types = clean_scan_types(asset.kind, body.scan_types)
     asset.verify_secrets = _verify_secrets(body, asset.scan_types)
     asset.name, asset.target, asset.platform = body.name, target, platform
+    _place(asset, body)
     _save(db)
     detail = {
         "scope_id": str(asset.scope_id),

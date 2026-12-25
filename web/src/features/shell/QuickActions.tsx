@@ -19,7 +19,7 @@ export function QuickActions() {
       ? [{ label: `Add Asset to ${scope.name}`, onClick: () => open(`/scopes/${scope.id}`, "asset") }]
       : []),
     ...(hub && hub.role !== "auditor"
-      ? [{ label: "New Scope", onClick: () => open(`/hubs/${hub.id}`, "scope") }]
+      ? [{ label: "New Scope", onClick: () => void navigate(`/hubs/${hub.id}/scopes/new`) }]
       : []),
     { label: "New Hub", onClick: () => void navigate("/hubs/new") },
   ];

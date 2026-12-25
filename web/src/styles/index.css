@@ -33,8 +33,18 @@
   --color-icon-accent: light-dark(#3730a3, #a5b4fc);
 }
 
-/* A thin marker on the current page, in addition to the shaded row. */
+/* The current page: a tinted pill with accent text and icon. Weight changes too, so it does
+   not rest on colour alone. */
 .astryx-side-nav-item[aria-current="page"],
 .astryx-side-nav-item:has(> [aria-current="page"]) {
-  box-shadow: inset 2px 0 0 var(--color-accent);
+  /* Mixed from the accent: the theme's own muted accent is grey. */
+  background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-text-accent);
+  font-weight: 600;
+}
+
+.astryx-side-nav-item[aria-current="page"] *,
+.astryx-side-nav-item:has(> [aria-current="page"]) * {
+  color: inherit;
+  font-weight: inherit;
 }

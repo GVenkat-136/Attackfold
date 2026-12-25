@@ -20,6 +20,18 @@ class AssetKind(StrEnum):
     AI_MODEL = "ai_model"
 
 
+class Environment(StrEnum):
+    PRODUCTION = "production"
+    STAGING = "staging"
+    TESTING = "testing"
+    DEVELOPMENT = "development"
+
+
+class Exposure(StrEnum):
+    INTERNET = "internet"
+    INTERNAL = "internal"
+
+
 class ScanType(StrEnum):
     SECRETS = "secrets"
     DEPENDENCIES = "dependencies"
@@ -65,6 +77,9 @@ class Asset(Base):
     target: Mapped[str] = mapped_column(String(2048))
     # "ios" or "android" for mobile apps, the cloud provider for cloud accounts.
     platform: Mapped[str | None] = mapped_column(String(16))
+    # Not set for repositories, where branches and tags already tell versions apart.
+    environment: Mapped[str | None] = mapped_column(String(12))
+    exposure: Mapped[str | None] = mapped_column(String(10))
     scan_types: Mapped[list[str]] = mapped_column(JSON)
     # Ask providers whether found secrets work. Off unless someone turns it on.
     verify_secrets: Mapped[bool] = mapped_column(default=False, server_default=false())
