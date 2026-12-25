@@ -11,6 +11,7 @@ import { useResource } from "../../features/api/useResource";
 import { TargetForm } from "../../features/assets/TargetForm";
 import {
   CATEGORY_HELP,
+  CATEGORY_ICONS,
   CATEGORY_NAMES,
   emptyTarget,
   targetProblem,
@@ -96,6 +97,7 @@ export function NewAssetPage() {
         <form onSubmit={(event) => void create(event)} className="flex w-full flex-col gap-4">
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
             <FormSection
+              icon="tag"
               title="About the Asset"
               description="The system you are testing. A name and a category are required."
             >
@@ -111,17 +113,19 @@ export function NewAssetPage() {
                 onChange={setDescription}
               />
             </FormSection>
-            <FormSection title="Type" description="What kind of system it is. It decides what can be tested.">
+            <FormSection icon="grid" title="Type" description="What kind of system it is. It decides what can be tested.">
               <ChoiceCards
                 label="Category"
                 names={CATEGORY_NAMES}
                 help={CATEGORY_HELP}
+                icons={CATEGORY_ICONS}
                 value={category}
                 onChange={pickCategory}
               />
             </FormSection>
             {category && (
               <FormSection
+                icon="code"
                 title="Source Code"
                 description="Reads your repository. Leave the address empty to add it later."
               >
@@ -130,6 +134,7 @@ export function NewAssetPage() {
             )}
             {category && live && (
               <FormSection
+                icon="live"
                 title="Deployed or Live"
                 description="Tests the running system. Leave the address empty to add it later."
               >

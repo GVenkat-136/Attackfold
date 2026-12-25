@@ -1,7 +1,20 @@
 import type { IconName } from "./navigation";
 
 // Small outline icons of our own, so no icon package is needed.
-const PATHS: Record<IconName, string> = {
+type Extra = "web" | "api" | "mobile" | "server" | "ai" | "package" | "code" | "live" | "tag" | "grid";
+export type AnyIcon = IconName | Extra;
+
+const PATHS: Record<AnyIcon, string> = {
+  web: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18",
+  api: "M8 4c-2 0-3 1-3 3v2c0 2-1 3-2 3 1 0 2 1 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 2 1 3 2 3-1 0-2 1-2 3v2c0 2-1 3-3 3M9 12h.01M12 12h.01M15 12h.01",
+  mobile: "M7 3h10v18H7zM11 18h2",
+  server: "M4 4h16v7H4zM4 13h16v7H4zM7.5 7.5h.01M7.5 16.5h.01",
+  ai: "M11 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2zM19 16v5M16.5 18.5h5",
+  package: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9M8 5.3l8 4.5",
+  code: "M8 7l-5 5 5 5M16 7l5 5-5 5M14 5l-4 14",
+  live: "M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM8.5 15.5a5 5 0 0 1 0-7M15.500 8.5a5 5 0 0 1 0 7M5.500 18.5a9 9 0 0 1 0-13M18.500 5.5a9 9 0 0 1 0 13",
+  tag: "M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM17 13.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z",
   assets: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9",
   activity: "M3 12h4l3-7 4 14 3-7h4",
   reports: "M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h7",
@@ -24,7 +37,7 @@ const PATHS: Record<IconName, string> = {
   profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
 };
 
-export function NavIcon({ name }: { name: IconName }) {
+export function NavIcon({ name }: { name: AnyIcon }) {
   return (
     <svg
       aria-hidden="true"
@@ -39,5 +52,16 @@ export function NavIcon({ name }: { name: IconName }) {
     >
       <path d={PATHS[name]} />
     </svg>
+  );
+}
+
+/** An icon in a soft square, to mark a section or a choice. Decoration only. */
+export function IconTile({ name, isActive }: { name: AnyIcon; isActive?: boolean }) {
+  return (
+    <span
+      className={`flex size-10 shrink-0 items-center justify-center rounded-lg text-xl ${isActive ? "bg-accent text-on-accent" : "bg-accent-muted text-primary"}`}
+    >
+      <NavIcon name={name} />
+    </span>
   );
 }

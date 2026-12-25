@@ -1,3 +1,4 @@
+import type { AnyIcon } from "../shell/icons";
 import type { AssetKind, Category, TargetRequest, TargetType } from "../../types/api.ts";
 import { KIND_SCANS } from "./assetOptions.ts";
 
@@ -8,6 +9,15 @@ export const CATEGORY_NAMES: Record<Category, string> = {
   infrastructure: "Infrastructure",
   ai_application: "AI / LLM Application",
   code_project: "Library or Tool",
+};
+
+export const CATEGORY_ICONS: Record<Category, AnyIcon> = {
+  web_application: "web",
+  api: "api",
+  mobile_application: "mobile",
+  infrastructure: "server",
+  ai_application: "ai",
+  code_project: "package",
 };
 
 export const CATEGORY_HELP: Record<Category, string> = {
