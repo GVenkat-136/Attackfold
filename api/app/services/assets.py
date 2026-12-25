@@ -19,10 +19,12 @@ from shared.db import (
     Plan,
     ScanType,
     Scope,
+    Sweep,
     User,
     VerificationMethod,
     VerificationStatus,
 )
+from shared.sweeps import is_active
 from shared.verification import (
     NEEDS_PROOF,
     TASK_NAME,
@@ -194,8 +196,17 @@ def update_asset(db: Session, user_id: uuid.UUID, asset: Asset, body: AssetUpdat
     db.commit()
 
 
+class SweepRunning(Exception):
+    pass
+
+
 def delete_asset(db: Session, user_id: uuid.UUID, asset: Asset) -> None:
     _lock(db, asset)
+    # A running scan still counts against its limit, so its Asset cannot go yet.
+    now = datetime.now(UTC)
+    if db.scalar(select(Sweep.id).where(Sweep.asset_id == asset.id, is_active(now)).limit(1)):
+        db.rollback()  # Lets go of the lock straight away.
+        raise SweepRunning
     detail = {"scope_id": str(asset.scope_id), "target": asset.target}
     record(db, user_id, "asset.deleted", "asset", asset.id, detail)
     db.delete(asset)

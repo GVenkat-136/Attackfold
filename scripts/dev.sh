@@ -15,6 +15,8 @@ done
 
 docker compose --env-file .env -f infra/docker-compose.yml up -d --wait
 uv sync --quiet
+# The sandbox images. Cached after the first build.
+bash scripts/images.sh
 [ -d web/node_modules ] || (cd web && npm ci)
 uv run alembic -c api/alembic.ini upgrade head
 

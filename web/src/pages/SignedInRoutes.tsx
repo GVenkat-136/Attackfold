@@ -12,6 +12,9 @@ import { SettingsPage } from "./account/SettingsPage";
 import { AssetPage } from "./asset/AssetPage";
 import { FeaturePage } from "./hub/FeaturePage";
 import { FEATURES, type FeatureName } from "./hub/features";
+import { FindingsPage } from "./hub/FindingsPage";
+import { SweepsPage } from "./hub/SweepsPage";
+import { SweepPage } from "./sweep/SweepPage";
 import { HubPage } from "./hub/HubPage";
 import { MembersPage } from "./hub/MembersPage";
 import { NewHubPage } from "./hub/NewHubPage";
@@ -41,6 +44,9 @@ export function SignedInRoutes({ initial }: { initial: MeResponse }) {
             <Route path="hubs/:hubId" element={<HubPage />} />
             <Route path="hubs/:hubId/members" element={<MembersPage />} />
             <Route path="hubs/:hubId/plan" element={<PlanPage />} />
+            <Route path="hubs/:hubId/sweeps" element={<SweepsPage />} />
+            <Route path="hubs/:hubId/findings" element={<FindingsPage />} />
+            <Route path="sweeps/:sweepId" element={<SweepPage />} />
             {(Object.keys(FEATURES) as FeatureName[]).map((name) => (
               <Route key={name} path={`hubs/:hubId/${name}`} element={<FeaturePage name={name} />} />
             ))}

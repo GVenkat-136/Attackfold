@@ -1,14 +1,4 @@
 export const FEATURES = {
-  sweeps: {
-    title: "Sweeps",
-    summary: "A Sweep is one scan run for a version. You cannot run a Sweep yet.",
-    planned: ["Start a Sweep on an Asset", "Live progress and logs", "Compare two versions"],
-  },
-  findings: {
-    title: "Findings",
-    summary: "Findings come from Sweeps, so there are none to show yet.",
-    planned: ["Evidence next to every explanation", "Severity, status and history", "Export as JSON or SARIF"],
-  },
   fixes: {
     title: "Fix Pull Requests",
     summary: "Attackfold cannot open pull requests yet.",

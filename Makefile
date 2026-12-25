@@ -1,6 +1,10 @@
 COMPOSE = docker compose --env-file .env -f infra/docker-compose.yml
 
-.PHONY: dev down check
+# The sandbox images that Sweeps run in.
+images:
+	@bash scripts/images.sh
+
+.PHONY: dev down check images
 
 # Everything for local development. Ctrl+C stops it.
 dev:

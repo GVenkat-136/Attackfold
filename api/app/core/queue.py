@@ -5,14 +5,22 @@ from celery import Celery
 from fastapi import Depends
 
 from app.core.settings import get_settings
+from shared import sweeps
 
 
 class TaskQueue(Protocol):
     def send(self, task: str, args: list[str]) -> None: ...
 
 
+def route(task: str) -> dict[str, str | int]:
+    """Long jobs get their own queue, so quick checks are not stuck behind them."""
+    if task == sweeps.TASK_NAME:
+        return {"queue": "heavy", "expires": int(sweeps.SWEEP_LIFETIME.total_seconds())}
+    return {"queue": "fast", "expires": 120}
+
+
 class CeleryQueue:
-    """Puts jobs in the fast queue. The API never runs them itself."""
+    """Puts jobs in a queue. The API never runs them itself."""
 
     def __init__(self, redis_url: str) -> None:
         self.app = Celery(broker=redis_url)
@@ -22,8 +30,7 @@ class CeleryQueue:
         self.app.send_task(
             task,
             args=args,
-            queue="fast",
-            expires=120,
+            **route(task),
             retry=True,
             retry_policy={"max_retries": 1},
         )

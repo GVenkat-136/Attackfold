@@ -40,6 +40,27 @@ export interface AssetUpdate {
   scan_types: ScanType[];
 }
 
+export interface FindingSummary {
+  id: string;
+  asset_id: string;
+  asset_name: string;
+  severity: Severity;
+  title: string;
+  rule_id: string;
+  path: string;
+  line: number;
+  commit: string | null;
+  author: string | null;
+  committed_at: string | null;
+  cwe: string | null;
+  owasp: string | null;
+  evidence: string;
+  explanation: string;
+  guidance: string;
+  proof_status: ProofStatus;
+  proof_reason: string;
+}
+
 export interface HubDetail {
   id: string;
   name: string;
@@ -83,6 +104,8 @@ export interface Proof {
   value: string;
 }
 
+export type ProofStatus = "confirmed" | "unconfirmed" | "dismissed";
+
 export type Role = "owner" | "operator" | "auditor";
 
 export type ScanType = "secrets" | "dependencies" | "code" | "containers_sbom" | "dynamic" | "mobile_analysis" | "infrastructure" | "red_teaming";
@@ -115,6 +138,41 @@ export interface ScopeSummary {
   id: string;
   name: string;
   role: Role;
+}
+
+export type Severity = "critical" | "high" | "medium" | "low" | "info";
+
+export interface SweepDetail {
+  id: string;
+  asset_id: string;
+  asset_name: string;
+  scope_id: string;
+  scope_name: string;
+  status: SweepStatus;
+  commit: string | null;
+  message: string | null;
+  created_at: string;
+  finished_at: string | null;
+  finding_count: number;
+  hub_id: string;
+  can_run: boolean;
+  findings: FindingSummary[];
+}
+
+export type SweepStatus = "queued" | "running" | "finished" | "failed";
+
+export interface SweepSummary {
+  id: string;
+  asset_id: string;
+  asset_name: string;
+  scope_id: string;
+  scope_name: string;
+  status: SweepStatus;
+  commit: string | null;
+  message: string | null;
+  created_at: string;
+  finished_at: string | null;
+  finding_count: number;
 }
 
 export interface UserSummary {

@@ -28,6 +28,7 @@ from app.schemas.scopes import (
     ScopeMemberSummary,
     ScopeSummary,
 )
+from app.schemas.sweeps import FindingSummary, SweepDetail, SweepSummary
 
 MODELS: list[type[BaseModel]] = [
     MeResponse,
@@ -43,6 +44,9 @@ MODELS: list[type[BaseModel]] = [
     AssetCreate,
     AssetUpdate,
     VerificationRequest,
+    SweepSummary,
+    FindingSummary,
+    SweepDetail,
 ]
 OUTPUT = ROOT / "web" / "src" / "types" / "api.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean"}

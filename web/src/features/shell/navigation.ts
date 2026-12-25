@@ -21,10 +21,13 @@ export const WORKSPACE: NavEntry[] = [
   { path: "plan", label: "Plan and Usage", icon: "plan", ownerOnly: true },
 ];
 
-/** Screens with nothing working behind them yet. */
-export const IN_PROGRESS: NavEntry[] = [
+export const TESTING: NavEntry[] = [
   { path: "sweeps", label: "Sweeps", icon: "sweeps" },
   { path: "findings", label: "Findings", icon: "findings" },
+];
+
+/** Screens with nothing working behind them yet. */
+export const IN_PROGRESS: NavEntry[] = [
   { path: "fixes", label: "Fix Pull Requests", icon: "fixes" },
   { path: "assistant", label: "Assistant", icon: "assistant" },
   { path: "integrations", label: "Integrations", icon: "integrations", ownerOnly: true },
@@ -69,12 +72,13 @@ export function defaultCrumbs(pathname: string, hub?: { id: string; name: string
   if (pathname === "/hubs/new") return [{ label: "Create a Hub" }];
   if (!hub) return [];
   const home = { label: hub.name, href: hubHref(hub.id, "") };
-  const entry = [...WORKSPACE, ...IN_PROGRESS].find(
+  const entry = [...WORKSPACE, ...TESTING, ...IN_PROGRESS].find(
     (item) => item.path && pathname === hubHref(hub.id, item.path),
   );
   if (entry) return [home, { label: entry.label }];
   if (pathname.startsWith("/scopes/")) return [home, { label: "Scope" }];
   if (pathname.startsWith("/assets/")) return [home, { label: "Asset" }];
+  if (pathname.startsWith("/sweeps/")) return [home, { label: "Sweep" }];
   return [{ label: hub.name }];
 }
 

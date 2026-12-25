@@ -16,6 +16,7 @@ import {
   activeScopeId,
   hubHref,
   IN_PROGRESS,
+  TESTING,
   isActive,
   visibleTo,
   WORKSPACE,
@@ -70,6 +71,7 @@ export function Sidebar() {
         )}
         {items(workspace)}
       </SideNavSection>
+      <SideNavSection title="Testing">{items(TESTING)}</SideNavSection>
       <SideNavSection title="Development in Progress">{items(IN_PROGRESS)}</SideNavSection>
     </SideNav>
   );

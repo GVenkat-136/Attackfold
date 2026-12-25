@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Builds the images that Sweeps run in.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+docker build --quiet -t attackfold/fetch:1 workers/sandbox/image >/dev/null
+docker build --quiet -t attackfold/secrets-gitleaks:8.30.1 scanners/secrets-gitleaks >/dev/null

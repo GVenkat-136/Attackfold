@@ -21,6 +21,11 @@ def list_hubs(user: CurrentUser, db: Database) -> list[HubSummary]:
 
 @router.post("", status_code=201, dependencies=SAME_ORIGIN)
 def create_hub(body: NameRequest, user: CurrentUser, db: Database) -> HubDetail:
+    try:
+        hubs.check_hub_limit(db, user.id)
+    except hubs.TooManyHubs as error:
+        message = f"You can own up to {hubs.HUBS_PER_PERSON} Hubs."
+        raise HTTPException(403, message) from error
     hub = hubs.add_hub(db, user.id, body.name)
     db.commit()
     return hubs.describe_hub(db, hub_access(db, user, hub.id))

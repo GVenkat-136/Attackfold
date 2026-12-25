@@ -1,0 +1,64 @@
+"""The one finding format. Every scanner produces it, and nothing else is stored."""
+
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Severity(StrEnum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    INFO = "info"
+
+
+class ProofStatus(StrEnum):
+    CONFIRMED = "confirmed"
+    UNCONFIRMED = "unconfirmed"
+    DISMISSED = "dismissed"
+
+
+class FindingData(BaseModel):
+    """Scanner output is untrusted, so every text field has a size limit."""
+
+    rule_id: str = Field(max_length=200)
+    title: str = Field(max_length=300)
+    severity: Severity
+    cwe: str | None = Field(default=None, max_length=20)
+    owasp: str | None = Field(default=None, max_length=100)
+    path: str = Field(max_length=1000)
+    line: int = Field(ge=0)
+    commit: str | None = Field(default=None, max_length=64)
+    author: str | None = Field(default=None, max_length=200)
+    committed_at: datetime | None = None
+    evidence: str = Field(max_length=500)
+    explanation: str = Field(max_length=1000)
+    guidance: str = Field(max_length=1000)
+    proof_status: ProofStatus
+    proof_reason: str = Field(max_length=300)
+    fingerprint: str = Field(min_length=64, max_length=64)
+
+
+class RawRecord(BaseModel):
+    """The only raw scanner data that is kept. Anything more is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rule: str = Field(max_length=200)
+    path: str = Field(max_length=1000)
+    line: int = Field(ge=0)
+    commit: str = Field(max_length=64)
+
+
+class ScannerResult(BaseModel):
+    output: "ScannerOutput"
+    raw: list[RawRecord] = Field(max_length=5000)
+
+
+class ScannerOutput(BaseModel):
+    engine: str = Field(max_length=50)
+    engine_version: str = Field(max_length=50)
+    findings: list[FindingData] = Field(max_length=5000)
+    truncated: bool = False

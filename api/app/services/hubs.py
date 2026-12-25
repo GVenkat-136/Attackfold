@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.permissions import HubAccess
@@ -39,6 +39,25 @@ def describe_hub(db: Session, access: HubAccess) -> HubDetail:
         can_create_scope=access.can_create_scope,
         can_rename=access.can_rename,
     )
+
+
+HUBS_PER_PERSON = 3
+
+
+class TooManyHubs(Exception):
+    pass
+
+
+def check_hub_limit(db: Session, user_id: uuid.UUID) -> None:
+    # Locking the person stops two requests from both taking the last place.
+    db.scalars(select(User.id).where(User.id == user_id).with_for_update()).one()
+    owned = db.scalar(
+        select(func.count(HubMember.id)).where(
+            HubMember.user_id == user_id, HubMember.is_billing_owner
+        )
+    )
+    if (owned or 0) >= HUBS_PER_PERSON:
+        raise TooManyHubs
 
 
 def add_hub(db: Session, user_id: uuid.UUID, name: str) -> Hub:

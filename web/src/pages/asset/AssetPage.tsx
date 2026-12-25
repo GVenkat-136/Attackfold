@@ -10,6 +10,7 @@ import { useResource } from "../../features/api/useResource";
 import { AssetForm } from "../../features/assets/AssetForm";
 import { KIND_NAMES, PLATFORM_OPTIONS, SCAN_NAMES } from "../../features/assets/assetOptions";
 import { ProofPanel } from "../../features/assets/ProofPanel";
+import { SweepPanel } from "../../features/sweeps/SweepPanel";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useShowHub, useWorkspace } from "../../features/shell/workspace";
@@ -88,11 +89,14 @@ export function AssetPage() {
       {detail.proof && !isEditing && (
         <ProofPanel assetId={detail.id} proof={detail.proof} canManage={detail.can_manage} onChange={asset.reload} />
       )}
+      {detail.kind === "repository" && detail.scan_types.includes("secrets") && !isEditing && (
+        <SweepPanel assetId={detail.id} canRun={detail.can_manage} />
+      )}
       <AlertDialog
         isOpen={isDeleting}
         onOpenChange={setDeleting}
         title="Delete Asset?"
-        description={`${detail.name} and its ownership proof will be removed. This cannot be undone.`}
+        description={`${detail.name}, its Sweeps and its findings will be removed. This cannot be undone.`}
         actionLabel="Delete Asset"
         onAction={() => void remove()}
       />

@@ -1,0 +1,12 @@
+{
+  "name": "secrets-gitleaks",
+  "engine": "gitleaks",
+  "engine_version": "8.30.1",
+  "license": "MIT",
+  "image": "attackfold/secrets-gitleaks:8.30.1",
+  "scan_type": "secrets",
+  "asset_kinds": ["repository"],
+  "inputs": "A bare git repository mounted read only at /src.",
+  "outputs": "Findings in the common format as JSON on standard output.",
+  "permissions": "No network, read-only file system, no privileges."
+}

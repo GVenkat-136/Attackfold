@@ -1,0 +1,95 @@
+import uuid
+from datetime import datetime
+from enum import StrEnum
+from typing import Any
+
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from shared.db.base import Base
+
+
+class SweepStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    FINISHED = "finished"
+    FAILED = "failed"
+
+
+def _status_type() -> Enum:
+    return Enum(
+        SweepStatus,
+        native_enum=False,
+        length=16,
+        create_constraint=True,
+        name="status",
+        values_callable=lambda items: [item.value for item in items],
+    )
+
+
+class Sweep(Base):
+    __tablename__ = "sweeps"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("assets.id", ondelete="CASCADE"), index=True
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[SweepStatus] = mapped_column(_status_type(), default=SweepStatus.QUEUED)
+    # The address as it was when the Sweep was requested.
+    target: Mapped[str] = mapped_column(String(2048))
+    commit_sha: Mapped[str | None] = mapped_column(String(64))
+    message: Mapped[str | None] = mapped_column(String(300))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ScannerRun(Base):
+    __tablename__ = "scanner_runs"
+
+    sweep_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sweeps.id", ondelete="CASCADE"), index=True
+    )
+    scanner: Mapped[str] = mapped_column(String(50))
+    engine_version: Mapped[str] = mapped_column(String(50))
+    status: Mapped[SweepStatus] = mapped_column(_status_type())
+    # Masked before it gets here.
+    raw: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+
+
+class Finding(Base):
+    __tablename__ = "findings"
+    __table_args__ = (UniqueConstraint("asset_id", "fingerprint"),)
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"))
+    scanner: Mapped[str] = mapped_column(String(50))
+    rule_id: Mapped[str] = mapped_column(String(200))
+    title: Mapped[str] = mapped_column(String(300))
+    severity: Mapped[str] = mapped_column(String(10))
+    cwe: Mapped[str | None] = mapped_column(String(20))
+    owasp: Mapped[str | None] = mapped_column(String(100))
+    path: Mapped[str] = mapped_column(String(1000))
+    line: Mapped[int]
+    commit_sha: Mapped[str | None] = mapped_column(String(64))
+    author: Mapped[str | None] = mapped_column(String(200))
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    evidence: Mapped[str] = mapped_column(String(500))
+    explanation: Mapped[str] = mapped_column(String(1000))
+    guidance: Mapped[str] = mapped_column(String(1000))
+    proof_status: Mapped[str] = mapped_column(String(12))
+    proof_reason: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    fingerprint: Mapped[str] = mapped_column(String(64))
+
+
+class SweepFinding(Base):
+    """Which findings each Sweep saw, so one issue stays one row over time."""
+
+    __tablename__ = "sweep_findings"
+    __table_args__ = (UniqueConstraint("sweep_id", "finding_id"),)
+
+    sweep_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("sweeps.id", ondelete="CASCADE"), index=True
+    )
+    finding_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("findings.id", ondelete="CASCADE"), index=True
+    )

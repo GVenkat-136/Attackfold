@@ -84,7 +84,11 @@ def update_asset(
 @router.delete("/assets/{asset_id}", status_code=204, dependencies=SAME_ORIGIN)
 def delete_asset(asset_id: uuid.UUID, user: CurrentUser, db: Database) -> None:
     asset, _ = managed_asset(db, user, asset_id)
-    assets.delete_asset(db, user.id, asset)
+    try:
+        assets.delete_asset(db, user.id, asset)
+    except assets.SweepRunning as error:
+        message = "A Sweep of this Asset is still running. Delete it after the Sweep ends."
+        raise HTTPException(409, message) from error
 
 
 @router.post("/assets/{asset_id}/verification", status_code=202, dependencies=SAME_ORIGIN)

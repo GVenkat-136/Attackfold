@@ -4,6 +4,7 @@ from shared.db.base import Base
 from shared.db.hub import Hub, HubMember, Plan, Role
 from shared.db.scope import Scope, ScopeMember
 from shared.db.session import LoginSession
+from shared.db.sweep import Finding, ScannerRun, Sweep, SweepFinding, SweepStatus
 from shared.db.user import Identity, User
 
 __all__ = [
@@ -11,6 +12,7 @@ __all__ = [
     "AssetKind",
     "AuditLog",
     "Base",
+    "Finding",
     "Hub",
     "HubMember",
     "Identity",
@@ -18,8 +20,12 @@ __all__ = [
     "Plan",
     "Role",
     "ScanType",
+    "ScannerRun",
     "Scope",
     "ScopeMember",
+    "Sweep",
+    "SweepFinding",
+    "SweepStatus",
     "User",
     "VerificationMethod",
     "VerificationStatus",

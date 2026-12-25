@@ -1,0 +1,222 @@
+import uuid
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import Select, case, func, select
+from sqlalchemy.orm import Session
+
+from app.core.permissions import HubAccess, ScopeAccess
+from app.core.queue import TaskQueue
+from app.schemas.sweeps import FindingSummary, SweepDetail, SweepSummary
+from app.services.audit import record
+from app.services.plans import effective_plan
+from shared.db import (
+    Asset,
+    AssetKind,
+    AuditLog,
+    Finding,
+    Hub,
+    Plan,
+    Role,
+    ScanType,
+    Scope,
+    ScopeMember,
+    Sweep,
+    SweepFinding,
+    SweepStatus,
+    User,
+)
+from shared.sweeps import TASK_NAME, clone_url, is_active, sweep_state
+
+SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
+
+
+class CannotSweep(Exception):
+    pass
+
+
+class LimitReached(Exception):
+    pass
+
+
+class QueueDown(Exception):
+    pass
+
+
+def _check_limits(db: Session, user_id: uuid.UUID, hub: Hub, now: datetime) -> None:
+    # Locking the person stops two requests from both taking the last place.
+    db.scalars(select(User.id).where(User.id == user_id).with_for_update()).one()
+    plan_name = db.scalars(select(Plan.name).where(Plan.id == hub.plan_id)).one()
+    name, _ = effective_plan(plan_name, hub.trial_ends_at)
+    limits = db.scalars(select(Plan.limits).where(Plan.name == name)).one()
+    running = db.scalar(
+        select(func.count(Sweep.id)).where(Sweep.requested_by == user_id, is_active(now))
+    )
+    # Counted from the audit log, which outlives a deleted Asset.
+    today = db.scalar(
+        select(func.count(AuditLog.id)).where(
+            AuditLog.actor_id == user_id,
+            AuditLog.action == "sweep.requested",
+            AuditLog.created_at > now - timedelta(days=1),
+        )
+    )
+    upgrade = " Pro allows more." if name == "free" else ""
+    if (running or 0) >= limits["concurrent_sweeps"]:
+        raise LimitReached(
+            f"Your {name.title()} plan runs {limits['concurrent_sweeps']} Sweeps at a time. "
+            f"Wait for one to finish.{upgrade}"
+        )
+    if (today or 0) >= limits["sweeps_per_day"]:
+        raise LimitReached(
+            f"Your {name.title()} plan allows {limits['sweeps_per_day']} Sweeps a day.{upgrade}"
+        )
+
+
+def start_sweep(
+    db: Session,
+    user_id: uuid.UUID,
+    asset: Asset,
+    access: ScopeAccess,
+    queue: TaskQueue,
+) -> Sweep:
+    if asset.kind is not AssetKind.REPOSITORY or ScanType.SECRETS.value not in asset.scan_types:
+        raise CannotSweep("Only repository Assets with Secrets selected can be scanned so far.")
+    if clone_url(asset.target) is None:
+        raise CannotSweep("Only public GitHub, GitLab and Bitbucket repositories can be scanned.")
+    _check_limits(db, user_id, access.hub, datetime.now(UTC))
+    sweep = Sweep(asset_id=asset.id, requested_by=user_id, target=asset.target)
+    db.add(sweep)
+    db.flush()
+    detail = {"asset_id": str(asset.id), "target": asset.target}
+    record(db, user_id, "sweep.requested", "sweep", sweep.id, detail)
+    db.commit()
+    try:
+        queue.send(TASK_NAME, [str(sweep.id)])
+    except Exception as error:
+        sweep.status = SweepStatus.FAILED
+        sweep.message = "We could not start the Sweep. Try again shortly."
+        db.commit()
+        raise QueueDown from error
+    return sweep
+
+
+def visible_scope_ids(db: Session, user_id: uuid.UUID, access: HubAccess) -> Select[uuid.UUID]:
+    """A Hub Owner sees every Scope. Everyone else sees the ones they were added to."""
+    query = select(Scope.id).where(Scope.hub_id == access.hub.id)
+    if access.role is Role.OWNER:
+        return query
+    return query.join(ScopeMember, ScopeMember.scope_id == Scope.id).where(
+        ScopeMember.user_id == user_id
+    )
+
+
+def summarise(db: Session, sweeps: Iterable[Sweep]) -> list[SweepSummary]:
+    sweeps = list(sweeps)
+    ids = [sweep.id for sweep in sweeps]
+    counted = db.execute(
+        select(SweepFinding.sweep_id, func.count())
+        .where(SweepFinding.sweep_id.in_(ids))
+        .group_by(SweepFinding.sweep_id)
+    )
+    counts: dict[uuid.UUID, int] = {sweep_id: number for sweep_id, number in counted}
+    names = {
+        asset_id: (asset_name, scope_id, scope_name)
+        for asset_id, asset_name, scope_id, scope_name in db.execute(
+            select(Asset.id, Asset.name, Scope.id, Scope.name)
+            .join(Scope, Scope.id == Asset.scope_id)
+            .where(Asset.id.in_([sweep.asset_id for sweep in sweeps]))
+        )
+    }
+    now = datetime.now(UTC)
+    result = []
+    for sweep in sweeps:
+        asset_name, scope_id, scope_name = names[sweep.asset_id]
+        status = sweep_state(sweep, now)
+        message = sweep.message
+        if status is SweepStatus.FAILED and message is None:
+            message = "The Sweep did not finish. Run it again."
+        result.append(
+            SweepSummary(
+                id=sweep.id,
+                asset_id=sweep.asset_id,
+                asset_name=asset_name,
+                scope_id=scope_id,
+                scope_name=scope_name,
+                status=status,
+                commit=sweep.commit_sha,
+                message=message,
+                created_at=sweep.created_at,
+                finished_at=sweep.finished_at,
+                finding_count=counts.get(sweep.id, 0),
+            )
+        )
+    return result
+
+
+def asset_sweeps(db: Session, asset_id: uuid.UUID) -> list[SweepSummary]:
+    query = select(Sweep).where(Sweep.asset_id == asset_id).order_by(Sweep.created_at.desc())
+    return summarise(db, db.scalars(query.limit(20)))
+
+
+def hub_sweeps(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[SweepSummary]:
+    query = (
+        select(Sweep)
+        .join(Asset, Asset.id == Sweep.asset_id)
+        .where(Asset.scope_id.in_(visible_scope_ids(db, user_id, access)))
+        .order_by(Sweep.created_at.desc())
+        .limit(50)
+    )
+    return summarise(db, db.scalars(query))
+
+
+def _findings(db: Session, query: Select[Finding, str]) -> list[FindingSummary]:
+    # The worst come first, so a long list never cuts them off.
+    rank = case({name: at for at, name in enumerate(SEVERITY_ORDER)}, value=Finding.severity)
+    rows = db.execute(query.order_by(rank, Finding.path, Finding.line).limit(500)).all()
+    return [
+        FindingSummary(
+            id=f.id,
+            asset_id=f.asset_id,
+            asset_name=asset_name,
+            severity=f.severity,
+            title=f.title,
+            rule_id=f.rule_id,
+            path=f.path,
+            line=f.line,
+            commit=f.commit_sha,
+            author=f.author,
+            committed_at=f.committed_at,
+            cwe=f.cwe,
+            owasp=f.owasp,
+            evidence=f.evidence,
+            explanation=f.explanation,
+            guidance=f.guidance,
+            proof_status=f.proof_status,
+            proof_reason=f.proof_reason,
+        )
+        for f, asset_name in rows
+    ]
+
+
+def hub_findings(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[FindingSummary]:
+    query = (
+        select(Finding, Asset.name)
+        .join(Asset, Asset.id == Finding.asset_id)
+        .where(Asset.scope_id.in_(visible_scope_ids(db, user_id, access)))
+    )
+    return _findings(db, query)
+
+
+def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetail:
+    query = (
+        select(Finding, Asset.name)
+        .join(Asset, Asset.id == Finding.asset_id)
+        .join(SweepFinding, SweepFinding.finding_id == Finding.id)
+        .where(SweepFinding.sweep_id == sweep.id)
+    )
+    return SweepDetail(
+        **summarise(db, [sweep])[0].model_dump(),
+        hub_id=access.hub.id,
+        can_run=access.can_manage_assets,
+        findings=_findings(db, query),
+    )

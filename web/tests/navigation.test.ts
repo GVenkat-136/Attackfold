@@ -7,13 +7,14 @@ import {
   hubHref,
   hubIdFrom,
   IN_PROGRESS,
+  TESTING,
   isActive,
   visibleTo,
   WORKSPACE,
 } from "../src/features/shell/navigation.ts";
 
 const labels = (role: "owner" | "operator" | "auditor") =>
-  visibleTo([...WORKSPACE, ...IN_PROGRESS], role).map((entry) => entry.label);
+  visibleTo([...WORKSPACE, ...TESTING, ...IN_PROGRESS], role).map((entry) => entry.label);
 
 test("only a Hub Owner is offered owner screens", () => {
   assert.ok(labels("owner").includes("Members"));
@@ -24,7 +25,7 @@ test("only a Hub Owner is offered owner screens", () => {
 
 test("one menu item is highlighted for each address", () => {
   const active = (pathname: string) =>
-    [...WORKSPACE, ...IN_PROGRESS].filter((entry) => isActive(pathname, "h1", entry.path)).map((e) => e.label);
+    [...WORKSPACE, ...TESTING, ...IN_PROGRESS].filter((entry) => isActive(pathname, "h1", entry.path)).map((e) => e.label);
   assert.deepEqual(active(hubHref("h1", "")), ["Overview"]);
   assert.deepEqual(active("/hubs/h1/findings"), ["Findings"]);
   // Scope and Asset pages highlight their Scope in the nested list instead.

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
 import { NotificationBell } from "../notifications/NotificationBell";
+import { useMediaQuery } from "../preferences/useMediaQuery";
 import { GlobalSearch } from "../search/GlobalSearch";
 import { NavIcon } from "./icons";
 import { QuickActions } from "./QuickActions";
@@ -14,6 +15,10 @@ import { useWorkspace } from "./workspace";
 export function TopBar() {
   const { crumbs } = useWorkspace();
   const { pathname } = useLocation();
+  // A phone has room for one step: the parent, since the page title names the page.
+  const isPhone = useMediaQuery("(max-width: 639px)");
+  const shown = isPhone ? crumbs.slice(-2, -1) : crumbs;
+  const steps = shown.length > 0 ? shown : crumbs.slice(-1);
   // On phones search opens on its own row, and closes after moving to a page.
   const [openOn, setOpenOn] = useState<string | null>(null);
   const isSearchOpen = openOn === pathname;
@@ -35,11 +40,11 @@ export function TopBar() {
         </div>
         <div className="min-w-0 flex-1 overflow-hidden whitespace-nowrap">
           <Breadcrumbs variant="supporting">
-            {crumbs.map((crumb, index) => (
+            {steps.map((crumb, index) => (
               <BreadcrumbItem
                 key={`${index}-${crumb.label}`}
                 href={crumb.href}
-                isCurrent={index === crumbs.length - 1}
+                isCurrent={crumb === crumbs.at(-1)}
               >
                 {crumb.label}
               </BreadcrumbItem>

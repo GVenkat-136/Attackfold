@@ -12,7 +12,7 @@ app = Celery(
     "attackfold",
     broker=redis_url,
     backend=redis_url,
-    include=["workers.tasks.verification"],
+    include=["workers.tasks.verification", "workers.tasks.sweeps"],
 )
 app.conf.update(
     task_queues=(Queue(FAST_QUEUE), Queue(HEAVY_QUEUE)),
