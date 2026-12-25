@@ -5,37 +5,14 @@ import { useParams } from "react-router";
 
 import { useResource } from "../../features/api/useResource";
 import { placeText } from "../../features/assets/assetOptions";
+import { OpenFindings } from "../../features/assets/OpenFindings";
 import { CATEGORY_NAMES } from "../../features/assets/targetOptions";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useWorkspace } from "../../features/shell/workspace";
-import { SEVERITY_NAMES, STATUS_NAMES } from "../../features/sweeps/labels";
-import { SeverityBadge } from "../../features/sweeps/SeverityBadge";
+import { STATUS_NAMES } from "../../features/sweeps/labels";
 import { when } from "../../features/sweeps/SweepRows";
-import type { HubAsset, Severity } from "../../types/api";
-
-/** "Not scanned", "failed" and "no open findings" must never read the same. */
-function Findings({ asset }: { asset: HubAsset }) {
-  if (!asset.last_sweep_status) return <Text color="secondary">Not scanned yet</Text>;
-  const found = (Object.keys(SEVERITY_NAMES) as Severity[]).filter((s) => asset.open_findings[s]);
-  if (found.length === 0) {
-    return (
-      <Text color="secondary">
-        {asset.last_sweep_status === "finished" ? "No open findings" : "No result yet"}
-      </Text>
-    );
-  }
-  return (
-    <span className="flex flex-wrap items-center gap-3">
-      {found.map((severity) => (
-        <span key={severity} className="flex items-center gap-1">
-          <SeverityBadge severity={severity} />
-          <Text>{asset.open_findings[severity]}</Text>
-        </span>
-      ))}
-    </span>
-  );
-}
+import type { HubAsset } from "../../types/api";
 
 export function AssetsPage() {
   const hubId = encodeURIComponent(useParams().hubId ?? "");
@@ -68,7 +45,7 @@ export function AssetsPage() {
                 </Text>
               </div>
               <div className="flex flex-col items-start gap-1 sm:items-end">
-                <Findings asset={asset} />
+                <OpenFindings asset={asset} />
                 {asset.last_sweep_id && asset.last_sweep_status && asset.last_sweep_at && (
                   <Link href={`/sweeps/${asset.last_sweep_id}`}>
                     Last Sweep: {STATUS_NAMES[asset.last_sweep_status]}, {when(asset.last_sweep_at)}

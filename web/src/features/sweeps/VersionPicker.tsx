@@ -1,7 +1,8 @@
-import { Button } from "@astryxdesign/core/Button";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { MultiSelector } from "@astryxdesign/core/MultiSelector";
 import { Text } from "@astryxdesign/core/Text";
-import { useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import type { Versions } from "../../types/api";
 import { request } from "../api/client";
@@ -11,9 +12,17 @@ import { usePolling } from "./usePolling";
 // Git refuses ":" in names, so this can never be a real branch.
 export const DEFAULT_BRANCH = ":default";
 
-type Props = { assetId: string; targetId: string; branch: string | null; value: string[]; onChange: (value: string[]) => void };
+type Props = {
+  assetId: string;
+  targetId: string;
+  branch: string | null;
+  value: string[];
+  onChange: (value: string[]) => void;
+  /** The button that uses the choice, shown at the end of the same row. */
+  action: ReactNode;
+};
 
-export function VersionPicker({ assetId, targetId, branch, value, onChange }: Props) {
+export function VersionPicker({ assetId, targetId, branch, value, onChange, action }: Props) {
   const path = `/api/v1/assets/${assetId}/versions?target_id=${targetId}`;
   const versions = useResource<Versions>(path);
   const [error, setError] = useState<string | null>(null);
@@ -38,10 +47,11 @@ export function VersionPicker({ assetId, targetId, branch, value, onChange }: Pr
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="w-full max-w-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-64">
           <MultiSelector
             label="Versions to Scan"
+            isLabelHidden
             options={options}
             value={value}
             onChange={(next) => onChange(next)}
@@ -49,12 +59,14 @@ export function VersionPicker({ assetId, targetId, branch, value, onChange }: Pr
             hasSearch
           />
         </div>
-        <Button
+        <IconButton
           label={data?.listed_at ? "Reload Branches and Tags" : "Load Branches and Tags"}
-          variant="secondary"
+          tooltip={data?.listed_at ? "Reload Branches and Tags" : "Load Branches and Tags"}
+          icon={<RefreshCw aria-hidden="true" size={18} />}
           isLoading={data?.is_listing}
           onClick={() => void load()}
         />
+        {action}
       </div>
       {problem && (
         <Text as="p" role="alert">

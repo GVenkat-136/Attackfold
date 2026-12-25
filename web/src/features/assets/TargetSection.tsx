@@ -1,25 +1,43 @@
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Dialog } from "@astryxdesign/core/Dialog";
+import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Selector } from "@astryxdesign/core/Selector";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
+import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 
 import type { AssetDetail, TargetDetail, TargetRequest, TargetType } from "../../types/api";
 import { request } from "../api/client";
 import { useResource } from "../api/useResource";
-import { SCANNABLE } from "../sweeps/labels";
-import { SweepPanel } from "../sweeps/SweepPanel";
-import { placeText, PLATFORM_OPTIONS, SCAN_NAMES } from "./assetOptions";
+import { IconTile } from "../shell/icons";
+import {
+  ENVIRONMENT_NAMES,
+  EXPOSURE_NAMES,
+  PLATFORM_OPTIONS,
+  PROOF_NAMES,
+  SCAN_NAMES,
+} from "./assetOptions";
 import { ProofPanel } from "./ProofPanel";
 import { TargetForm } from "./TargetForm";
-import { emptyTarget, KIND_OF_TYPE, targetProblem, TYPE_NAMES } from "./targetOptions";
+import { emptyTarget, KIND_OF_TYPE, targetProblem, TYPE_ICONS, TYPE_NAMES } from "./targetOptions";
 
-type Props = { asset: AssetDetail; onChange: () => Promise<void>; onSweepEnd: () => void };
+// The header and every row share these, so the columns line up.
+const COLUMNS =
+  "lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.5fr)_7.5rem] lg:items-center lg:gap-4";
 
-/** An Asset's targets: what can be assessed, and the Sweeps of each repository. */
-export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
+type Props = {
+  asset: AssetDetail;
+  onChange: () => Promise<void>;
+  /** Where in the page header the Add button goes. */
+  slot: HTMLElement | null;
+};
+
+/** An Asset's targets: what can be assessed. */
+export function TargetSection({ asset, onChange, slot }: Props) {
   const categories = useResource<{ category: string; target_types: TargetType[] }[]>("/api/v1/asset-categories");
   const allowed = categories.result?.ok
     ? (categories.result.data.find((item) => item.category === asset.category)?.target_types ?? [])
@@ -27,11 +45,8 @@ export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
   const [draft, setDraft] = useState<{ id: string | null; target: TargetRequest } | null>(null);
   const [removing, setRemoving] = useState<TargetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [repositoryId, setRepositoryId] = useState<string | null>(null);
-
-  const repositories = asset.targets.filter((target) => target.type === "repository");
-  const repository = repositories.find((item) => item.id === repositoryId) ?? repositories[0];
-  const canScan = repository?.scan_types.some((type) => SCANNABLE.includes(type));
+  // The target whose ownership steps are open.
+  const [proving, setProving] = useState<string | null>(null);
 
   async function save() {
     if (!draft) return;
@@ -41,8 +56,7 @@ export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
       ? await request(`/api/v1/targets/${draft.id}`, "PATCH", draft.target)
       : await request(`/api/v1/assets/${asset.id}/targets`, "POST", draft.target);
     if (!result.ok) return setError(result.message);
-    setDraft(null);
-    setError(null);
+    close();
     await onChange();
   }
 
@@ -53,118 +67,166 @@ export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
     await onChange();
   }
 
+  const close = () => {
+    setDraft(null);
+    setError(null);
+  };
+
   const open = (id: string | null, target: TargetRequest) => {
     setError(null);
     setDraft({ id, target });
   };
 
   return (
-    <>
-      <section aria-labelledby="targets-heading" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Heading level={2} id="targets-heading">
-            Targets
-          </Heading>
-          {asset.can_manage && !draft && allowed.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {allowed.map((type) => (
-                <Button key={type} label={`Add ${TYPE_NAMES[type]}`} size="sm" onClick={() => open(null, emptyTarget(type))} />
-              ))}
-            </div>
-          )}
+    <section aria-label="Targets" className="flex flex-col gap-4">
+      {error && !draft && <Banner status="error" role="alert" title={error} />}
+      {asset.targets.length === 0 ? (
+        <Text as="p">Not set up. Add a target before anything can be assessed.</Text>
+      ) : (
+        <div className="flex flex-col">
+          <div aria-hidden="true" className={`hidden border-b border-border px-3 pb-2 ${COLUMNS}`}>
+            {["Target", "Details", "Scan Types"].map((heading) => (
+              <Text key={heading} type="supporting" color="secondary" weight="semibold">
+                {heading}
+              </Text>
+            ))}
+          </div>
+          <ul className="flex flex-col">
+            {asset.targets.map((target) => {
+              const platform = PLATFORM_OPTIONS[KIND_OF_TYPE[target.type]]?.find(
+                (option) => option.value === target.platform,
+              )?.label;
+              const details = [
+                platform,
+                target.type === "repository" && `Branch: ${target.branch ?? "default"}`,
+                target.environment && ENVIRONMENT_NAMES[target.environment],
+                target.exposure && EXPOSURE_NAMES[target.exposure],
+              ].filter(Boolean);
+              const { proof } = target;
+              // Open while a check runs, so its answer is fetched and seen.
+              const isProving = proof && (proving === target.id || proof.status === "checking");
+              return (
+                <li key={target.id} className="flex flex-col gap-3 border-b border-border px-3 py-4">
+                  <div className={`flex flex-col gap-3 ${COLUMNS}`}>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <IconTile name={TYPE_ICONS[target.type]} />
+                      <div className="flex min-w-0 flex-col">
+                        <Text weight="semibold">
+                          {TYPE_NAMES[target.type]}
+                          {target.component && `, ${target.component}`}
+                        </Text>
+                        <Text type="supporting" color="secondary" wordBreak="break-all">
+                          {target.address}
+                        </Text>
+                      </div>
+                    </div>
+                    <div className="flex flex-col">
+                      <Text>{details.join(", ") || "Not set"}</Text>
+                      {proof && (
+                        <Text type="supporting" color="secondary">
+                          Ownership: {PROOF_NAMES[proof.status]}
+                        </Text>
+                      )}
+                    </div>
+                    <div className="flex flex-col">
+                      <Text>{target.scan_types.map((type) => SCAN_NAMES[type]).join(", ")}</Text>
+                      {target.type !== "repository" && (
+                        <Text type="supporting" color="secondary">
+                          Scanning is not available yet.
+                        </Text>
+                      )}
+                      {target.verify_secrets && (
+                        <Text type="supporting" color="secondary">
+                          Live secret checks are on.
+                        </Text>
+                      )}
+                    </div>
+                    <div className="flex gap-1 lg:justify-end">
+                      {proof && (
+                        <IconButton
+                          label={`${isProving ? "Hide" : "Show"} ownership steps for ${target.address}`}
+                          tooltip="Ownership"
+                          variant={isProving ? "secondary" : "ghost"}
+                          icon={<ShieldCheck aria-hidden="true" size={18} />}
+                          onClick={() => setProving(isProving ? null : target.id)}
+                        />
+                      )}
+                      {asset.can_manage && (
+                        <>
+                          <IconButton
+                            label={`Edit ${target.address}`}
+                            tooltip="Edit Target"
+                            variant="ghost"
+                            icon={<Pencil aria-hidden="true" size={18} />}
+                            onClick={() => open(target.id, { ...target })}
+                          />
+                          <IconButton
+                            label={`Remove ${target.address}`}
+                            tooltip="Remove Target"
+                            variant="ghost"
+                            icon={<Trash2 aria-hidden="true" size={18} />}
+                            onClick={() => setRemoving(target)}
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  {isProving && (
+                    <ProofPanel targetId={target.id} proof={proof} canManage={asset.can_manage} onChange={onChange} />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </div>
-        {error && <Banner status="error" role="alert" title={error} />}
+      )}
+      {slot &&
+        asset.can_manage &&
+        allowed.length > 0 &&
+        createPortal(
+          <DropdownMenu
+            alignment="end"
+            button={{ label: "Add Target", variant: "primary", icon: <Plus aria-hidden="true" size={18} /> }}
+            items={allowed.map((type) => ({
+              label: TYPE_NAMES[type],
+              onClick: () => open(null, emptyTarget(type)),
+            }))}
+          />,
+          slot,
+        )}
+      <Dialog
+        isOpen={draft !== null}
+        onOpenChange={(isOpen) => !isOpen && close()}
+        purpose="form"
+        width="min(60rem, 94vw)"
+        maxHeight="90dvh"
+        padding={6}
+      >
         {draft && (
           <form
-            className="flex w-full max-w-lg flex-col gap-4"
+            className="flex w-full flex-col gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               void save();
             }}
           >
-            <Heading level={3}>
+            <Heading level={2}>
               {draft.id ? "Edit" : "Add"} {TYPE_NAMES[draft.target.type]}
             </Heading>
+            {error && <Banner status="error" role="alert" title={error} />}
             <TargetForm
               scopeId={asset.scope_id}
               category={asset.category}
               value={draft.target}
               onChange={(target) => setDraft({ id: draft.id, target })}
             />
-            <div className="flex gap-3">
+            <div className="flex justify-end gap-3 border-t border-border pt-4">
+              <Button label="Cancel" onClick={close} />
               <Button type="submit" label="Save Target" variant="primary" />
-              <Button label="Cancel" onClick={() => { setDraft(null); setError(null); }} />
             </div>
           </form>
         )}
-        {asset.targets.length === 0 && !draft && (
-          <Text as="p">Not set up. Add a target before anything can be assessed.</Text>
-        )}
-        <ul className="flex flex-col">
-          {asset.targets.map((target) => (
-            <li key={target.id} className="flex flex-col gap-2 border-t border-border py-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-col gap-1">
-                  <Text weight="semibold">
-                    {TYPE_NAMES[target.type]}
-                    {target.component && `, ${target.component}`}
-                  </Text>
-                  <Text wordBreak="break-all">{target.address}</Text>
-                  <Text type="supporting" color="secondary">
-                    {PLATFORM_OPTIONS[KIND_OF_TYPE[target.type]]?.find((o) => o.value === target.platform)?.label}{" "}
-                    {placeText(target) && `${placeText(target)}. `}
-                    {target.branch && `Branch: ${target.branch}. `}
-                    Scan types: {target.scan_types.map((type) => SCAN_NAMES[type]).join(", ")}.
-                    {target.verify_secrets && " Live secret checks are on."}
-                    {target.type !== "repository" && " Scanning is not available yet."}
-                  </Text>
-                </div>
-                {asset.can_manage && !draft && (
-                  <div className="flex gap-2">
-                    <Button label="Edit Target" size="sm" onClick={() => open(target.id, { ...target })} />
-                    <Button label="Remove Target" size="sm" variant="ghost" onClick={() => setRemoving(target)} />
-                  </div>
-                )}
-              </div>
-              {target.proof && (
-                <ProofPanel targetId={target.id} proof={target.proof} canManage={asset.can_manage} onChange={onChange} />
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {asset.targets.some((target) => target.type !== "repository") && (
-        <Banner
-          status="info"
-          title="Live targets cannot be scanned yet"
-          description="Nothing has been scanned on them. No findings does not mean they are safe."
-        />
-      )}
-      {repository && canScan && (
-        <div className="flex flex-col gap-3">
-          {repositories.length > 1 && (
-            <div className="w-full max-w-lg">
-              <Selector
-                label="Repository"
-                options={repositories.map((item) => ({
-                  value: item.id,
-                  label: [item.address, item.branch, placeText(item)].filter(Boolean).join(", "),
-                }))}
-                value={repository.id}
-                onChange={(id) => setRepositoryId(id)}
-              />
-            </div>
-          )}
-          <SweepPanel
-            key={repository.id}
-            assetId={asset.id}
-            targetId={repository.id}
-            branch={repository.branch}
-            canRun={asset.can_manage}
-            onSweepEnd={onSweepEnd}
-          />
-        </div>
-      )}
+      </Dialog>
       <AlertDialog
         isOpen={removing !== null}
         onOpenChange={(isOpen) => !isOpen && setRemoving(null)}
@@ -173,6 +235,6 @@ export function TargetSection({ asset, onChange, onSweepEnd }: Props) {
         actionLabel="Remove Target"
         onAction={() => void remove()}
       />
-    </>
+    </section>
   );
 }

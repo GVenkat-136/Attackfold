@@ -36,7 +36,7 @@ export function ProofPanel({ targetId, proof, canManage, onChange }: Props) {
   }
 
   return (
-    <section aria-labelledby={`proof-${targetId}`} className="flex flex-col gap-4">
+    <section aria-labelledby={`proof-${targetId}`} className="flex flex-col gap-3 pt-3 sm:pl-12">
       <Heading level={3} id={`proof-${targetId}`}>
         Ownership
       </Heading>
@@ -60,10 +60,12 @@ export function ProofPanel({ targetId, proof, canManage, onChange }: Props) {
       </div>
       {error && <Banner status="error" role="alert" title={error} />}
       {proof.status !== "verified" && (
-        <div className="flex flex-col gap-6">
-          <Text as="p" color="secondary">
-            Use either way.
-          </Text>
+        <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
+          <div className="lg:col-span-2">
+            <Text as="p" color="secondary">
+              Use either way.
+            </Text>
+          </div>
           <div className="flex min-w-0 flex-col gap-2">
             <Heading level={4}>DNS Record</Heading>
             <Text as="p">Add a TXT record with this name and value.</Text>

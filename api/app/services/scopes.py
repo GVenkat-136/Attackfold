@@ -1,4 +1,5 @@
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -13,7 +14,12 @@ from app.schemas.scopes import (
     ScopeSummary,
 )
 from app.services.audit import record
-from shared.db import HubMember, Role, Scope, ScopeMember, User
+from shared.db import Asset, HubMember, Role, Scope, ScopeMember, Sweep, User
+from shared.sweeps import is_active
+
+
+class SweepRunning(Exception):
+    pass
 
 
 class NameTaken(Exception):
@@ -87,6 +93,7 @@ def describe_scope(db: Session, access: ScopeAccess) -> ScopeDetail:
         can_rename=access.can_rename,
         can_manage_members=access.can_manage_members,
         can_manage_assets=access.can_manage_assets,
+        can_delete=access.can_delete,
         description=scope.description,
         lifecycle=scope.lifecycle,
         data_types=scope.data_types,
@@ -211,4 +218,22 @@ def remove_member(
         access.scope.contact_id = None
     detail = {"scope_id": str(access.scope.id)}
     record(db, actor_id, "scope.member_removed", "user", member_id, detail)
+    db.commit()
+
+
+def delete_scope(db: Session, user_id: uuid.UUID, access: ScopeAccess) -> None:
+    """Removes the Scope with everything in it. The audit log keeps what happened."""
+    scope = access.scope
+    # A full lock, so no Asset can be added while this one goes.
+    db.refresh(scope, with_for_update=True)
+    # Starting a Sweep locks its Asset, so none can start after this.
+    assets = db.scalars(
+        select(Asset.id).where(Asset.scope_id == scope.id).order_by(Asset.id).with_for_update()
+    ).all()
+    running = select(Sweep.id).where(Sweep.asset_id.in_(assets), is_active(datetime.now(UTC)))
+    if db.scalar(running.limit(1)):
+        db.rollback()  # Lets go of the locks straight away.
+        raise SweepRunning
+    record(db, user_id, "scope.deleted", "scope", scope.id, {"assets": str(len(assets))})
+    db.delete(scope)
     db.commit()

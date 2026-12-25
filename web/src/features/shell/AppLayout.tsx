@@ -11,9 +11,6 @@ import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { WorkspaceContext } from "./workspace";
 
-// The Scope pages use the whole width, so their two-column form has room.
-const isWide = (pathname: string) => /\/scopes\/[^/]+$|\/assets(\/[^/]+)?$/.test(pathname);
-
 /** The frame every signed-in page shares. Pages render in the outlet. */
 export function AppLayout({ initial }: { initial: MeResponse }) {
   const [me, setMe] = useState(initial);
@@ -84,7 +81,8 @@ export function AppLayout({ initial }: { initial: MeResponse }) {
       >
         <div ref={page}>
           <TopBar />
-          <div className={`mx-auto w-full px-4 py-6 sm:px-8 sm:py-8 ${isWide(pathname) ? "" : "max-w-5xl"}`}>
+          {/* The same side edge as the top bar, and every page uses the whole width. */}
+          <div className="w-full px-4 py-4 sm:px-6">
           {problem === "failed" && (
             <Banner status="error" role="alert" title="Sign-out did not finish" description="Try again." />
           )}
@@ -97,7 +95,7 @@ export function AppLayout({ initial }: { initial: MeResponse }) {
             />
           )}
           {/* The key restarts the fade, and clears page state between addresses. */}
-          <div key={pathname} className="page-enter flex flex-col gap-8">
+          <div key={pathname} className="page-enter flex flex-col gap-6">
             <Outlet />
           </div>
           </div>

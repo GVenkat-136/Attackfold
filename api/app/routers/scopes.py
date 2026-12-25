@@ -62,6 +62,17 @@ def update_scope(
     return scopes.describe_scope(db, access)
 
 
+@router.delete("/{scope_id}", status_code=204, dependencies=SAME_ORIGIN)
+def delete_scope(scope_id: uuid.UUID, user: CurrentUser, db: Database) -> None:
+    access = scope_access(db, user, scope_id)
+    require(access.can_delete, "Only an Owner can delete this Scope.")
+    try:
+        scopes.delete_scope(db, user.id, access)
+    except scopes.SweepRunning as error:
+        message = "A Sweep in this Scope is still running. Delete the Scope after it ends."
+        raise HTTPException(409, message) from error
+
+
 @router.get("/{scope_id}/contacts")
 def list_contacts(scope_id: uuid.UUID, user: CurrentUser, db: Database) -> list[ContactOption]:
     access = scope_access(db, user, scope_id)

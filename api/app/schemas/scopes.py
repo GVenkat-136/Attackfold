@@ -69,6 +69,7 @@ class ScopeDetail(ScopeSummary):
     can_rename: bool
     can_manage_members: bool
     can_manage_assets: bool
+    can_delete: bool
     description: str
     lifecycle: Lifecycle | None
     data_types: list[DataType]

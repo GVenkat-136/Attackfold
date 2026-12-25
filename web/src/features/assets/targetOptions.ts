@@ -20,6 +20,17 @@ export const CATEGORY_ICONS: Record<Category, AnyIcon> = {
   code_project: "package",
 };
 
+export const TYPE_ICONS: Record<TargetType, AnyIcon> = {
+  repository: "repository",
+  web: "web",
+  api: "api",
+  mobile_build: "mobile",
+  cloud_account: "server",
+  ai_endpoint: "ai",
+  image: "package",
+  network: "server",
+};
+
 export const CATEGORY_HELP: Record<Category, string> = {
   web_application: "A site or web app, its code and where it runs.",
   api: "A REST or GraphQL interface.",

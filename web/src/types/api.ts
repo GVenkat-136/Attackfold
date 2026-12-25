@@ -304,6 +304,7 @@ export interface ScopeDetail {
   can_rename: boolean;
   can_manage_members: boolean;
   can_manage_assets: boolean;
+  can_delete: boolean;
   description: string;
   lifecycle: Lifecycle | null;
   data_types: DataType[];

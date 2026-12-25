@@ -21,6 +21,7 @@ MESSAGES = {
     "scope.created": "Created the Scope {name}",
     "scope.updated": "Updated the details of the Scope {name}",
     "scope.renamed": "Renamed a Scope to {name}",
+    "scope.deleted": "Deleted the Scope {name}",
     "scope.member_added": "Added {name} to a Scope",
     "scope.member_removed": "Removed {name} from a Scope",
     "scope.member_role_changed": "Changed the Scope role of {name}",
@@ -97,7 +98,10 @@ def _link(entry: AuditLog, existing: set[uuid.UUID]) -> str | None:
         return f"/sweeps/{entry.target_id}"
     if entry.target_type == "asset" and entry.target_id in existing:
         return f"/assets/{entry.target_id}"
-    return f"/scopes/{entry.scope_id}" if entry.scope_id and entry.target_type != "sweep" else None
+    # Nothing to open once the Scope is gone.
+    if entry.scope_id in existing and entry.target_type != "sweep":
+        return f"/scopes/{entry.scope_id}"
+    return None
 
 
 def _status_changes(db: Session, access: HubAccess, scope_ids: Any) -> list[Any]:
@@ -144,8 +148,11 @@ def activity(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[Activit
         query = query.where(AuditLog.scope_id.in_(scope_ids))
     rows = db.execute(query.order_by(AuditLog.created_at.desc()).limit(LIMIT)).all()
     ids = [entry.target_id for entry, _ in rows]
-    existing = set(db.scalars(select(Asset.id).where(Asset.id.in_(ids)))) | set(
-        db.scalars(select(Sweep.id).where(Sweep.id.in_(ids)))
+    places = [entry.scope_id for entry, _ in rows if entry.scope_id]
+    existing = (
+        set(db.scalars(select(Asset.id).where(Asset.id.in_(ids))))
+        | set(db.scalars(select(Sweep.id).where(Sweep.id.in_(ids))))
+        | set(db.scalars(select(Scope.id).where(Scope.id.in_(places))))
     )
     entries = []
     for entry, actor in rows:

@@ -14,20 +14,25 @@ type Props = {
 
 function Filter({
   label,
+  all,
   options,
   value,
   onPick,
 }: {
   label: string;
+  /** Says what is not being narrowed, since the label is not shown. */
+  all: string;
   options: [string, string][];
   value: string;
   onPick: (value: string) => void;
 }) {
   return (
-    <div className="w-full sm:max-w-48">
+    <div className="w-full sm:w-40">
       <Selector
         label={label}
-        options={[["all", "All"], ...options].map(([key, name]) => ({ value: key!, label: name! }))}
+        isLabelHidden
+        size="sm"
+        options={[["all", all], ...options].map(([key, name]) => ({ value: key!, label: name! }))}
         value={value || "all"}
         onChange={(next) => onPick(!next || next === "all" ? "" : next)}
       />
@@ -42,18 +47,21 @@ export function FindingFilters({ value, onChange, assets }: Props) {
     <div role="group" aria-label="Filter findings" className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
       <Filter
         label="Status"
+        all="All Statuses"
         options={Object.entries(FINDING_STATUS_NAMES)}
         value={value.status}
         onPick={(status) => set({ status })}
       />
       <Filter
         label="Severity"
+        all="All Severities"
         options={Object.entries(SEVERITY_NAMES)}
         value={value.severity}
         onPick={(severity) => set({ severity })}
       />
       <Filter
         label="Scan Type"
+        all="All Scan Types"
         options={Object.entries(CATEGORIES)}
         value={value.category}
         onPick={(category) => set({ category })}
@@ -61,6 +69,7 @@ export function FindingFilters({ value, onChange, assets }: Props) {
       {assets && (
         <Filter
           label="Asset"
+          all="All Assets"
           options={assets.map((asset) => [asset.id, asset.name])}
           value={value.asset_id}
           onPick={(asset_id) => set({ asset_id })}

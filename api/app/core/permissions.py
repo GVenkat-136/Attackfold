@@ -47,6 +47,10 @@ class ScopeAccess:
     def can_manage_members(self) -> bool:
         return self.role is Role.OWNER
 
+    @property
+    def can_delete(self) -> bool:
+        return self.role is Role.OWNER
+
 
 def hub_role(db: Session, user_id: uuid.UUID, hub_id: uuid.UUID) -> Role | None:
     return db.scalar(
