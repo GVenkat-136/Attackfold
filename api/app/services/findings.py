@@ -5,7 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.core.permissions import not_found, require, scope_access
 from app.schemas.findings import FindingEventView, StatusChange
-from shared.db import Asset, Finding, FindingEvent, Target, User
+from app.schemas.sweeps import FindingDetail, SeenIn
+from app.services import sweeps
+from shared.db import Asset, Finding, FindingEvent, Sweep, SweepFinding, Target, User
 
 READ_ONLY = "Your role in this Scope is read only."
 
@@ -50,6 +52,38 @@ def change_status(db: Session, user: User, change: StatusChange) -> None:
         finding.status = change.status
         finding.revision += 1
     db.commit()
+
+
+def describe(db: Session, user: User, finding_id: uuid.UUID) -> FindingDetail:
+    finding = db.get(Finding, finding_id)
+    if finding is None:
+        raise not_found()
+    asset = db.get_one(Asset, finding.asset_id)
+    access = scope_access(db, user, asset.scope_id)
+    editable = {asset.scope_id} if access.can_manage_assets else set()
+    [summary] = sweeps.findings_for(db, [finding.id], editable)
+    address = db.get_one(Target, finding.target_id).address
+    seen = (
+        select(Sweep)
+        .join(SweepFinding, SweepFinding.sweep_id == Sweep.id)
+        .where(SweepFinding.finding_id == finding.id)
+    )
+
+    def seen_in(sweep: Sweep | None) -> SeenIn | None:
+        if sweep is None:
+            return None
+        return SeenIn(sweep_id=sweep.id, at=sweep.created_at, version=sweep.version)
+
+    return FindingDetail(
+        **summary.model_dump(),
+        hub_id=access.hub.id,
+        scope_id=access.scope.id,
+        scope_name=access.scope.name,
+        target=finding.target,
+        is_current=finding.target == address,
+        first_seen=seen_in(db.scalar(seen.order_by(Sweep.created_at).limit(1))),
+        last_seen=seen_in(db.scalar(seen.order_by(Sweep.created_at.desc()).limit(1))),
+    )
 
 
 def history(db: Session, user: User, finding_id: uuid.UUID) -> list[FindingEventView]:

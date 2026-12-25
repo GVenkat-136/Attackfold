@@ -49,7 +49,9 @@ from app.schemas.scopes import (
 )
 from app.schemas.sweeps import (
     Comparison,
+    FindingDetail,
     FindingSummary,
+    Inventory,
     ScannerState,
     SweepDetail,
     SweepRequest,
@@ -62,6 +64,8 @@ MODELS: list[type[BaseModel]] = [
     NameRequest,
     CategoryInfo,
     Branches,
+    FindingDetail,
+    Inventory,
     BranchRequest,
     NewAsset,
     AssetProfile,

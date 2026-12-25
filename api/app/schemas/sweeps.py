@@ -90,6 +90,62 @@ class SweepDetail(SweepSummary):
     findings: list[FindingSummary]
 
 
+class SeenIn(BaseModel):
+    """A Sweep that saw a finding."""
+
+    sweep_id: uuid.UUID
+    at: datetime
+    version: str | None
+
+
+class FindingDetail(FindingSummary):
+    hub_id: uuid.UUID
+    scope_id: uuid.UUID
+    scope_name: str
+    # Where it was found.
+    target: str
+    # False when the target has since moved, so this is history.
+    is_current: bool
+    first_seen: SeenIn | None
+    last_seen: SeenIn | None
+
+
+class Vulnerability(BaseModel):
+    finding_id: uuid.UUID
+    severity: Severity
+    advisory: str
+    status: FindingStatus
+
+
+class Component(BaseModel):
+    name: str
+    version: str
+    # npm, pypi, golang and so on.
+    ecosystem: str
+    licenses: list[str]
+    # The lock or manifest files that list it.
+    files: list[str]
+    vulnerabilities: list[Vulnerability]
+
+
+class Inventory(BaseModel):
+    """What a Sweep found the repository to be built from."""
+
+    sweep_id: uuid.UUID
+    asset_id: uuid.UUID
+    asset_name: str
+    hub_id: uuid.UUID
+    scope_id: uuid.UUID
+    scope_name: str
+    version: str | None
+    commit: str | None
+    created_at: datetime
+    # False when this Sweep produced no list. That is not the same as an empty one.
+    available: bool
+    truncated: bool
+    components: list[Component]
+
+
 class Comparison(BaseModel):
     """What changed from the base Sweep to the head Sweep."""
 

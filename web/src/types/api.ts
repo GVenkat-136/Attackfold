@@ -125,6 +125,15 @@ export interface Comparison {
 
 export type Compliance = "owasp_top_10" | "pci_dss" | "soc_2" | "iso_27001" | "hipaa" | "gdpr";
 
+export interface Component {
+  name: string;
+  version: string;
+  ecosystem: string;
+  licenses: string[];
+  files: string[];
+  vulnerabilities: Vulnerability[];
+}
+
 export interface ConnectRequest {
   install: boolean;
 }
@@ -148,6 +157,40 @@ export type DataType = "personal" | "payment" | "health" | "credentials" | "none
 export type Environment = "production" | "staging" | "testing" | "development";
 
 export type Exposure = "internet" | "internal";
+
+export interface FindingDetail {
+  id: string;
+  asset_id: string;
+  asset_name: string;
+  severity: Severity;
+  title: string;
+  rule_id: string;
+  scanner: string;
+  cve: string | null;
+  cvss: number | null;
+  path: string;
+  line: number;
+  commit: string | null;
+  author: string | null;
+  committed_at: string | null;
+  cwe: string | null;
+  owasp: string | null;
+  evidence: string;
+  explanation: string;
+  guidance: string;
+  proof_status: ProofStatus;
+  proof_reason: string;
+  status: FindingStatus;
+  revision: number;
+  can_change: boolean;
+  hub_id: string;
+  scope_id: string;
+  scope_name: string;
+  target: string;
+  is_current: boolean;
+  first_seen: SeenIn | null;
+  last_seen: SeenIn | null;
+}
 
 export interface FindingEventView {
   at: string;
@@ -227,6 +270,21 @@ export interface HubSummary {
   role: Role;
   plan: string;
   trial_ends_at: string | null;
+}
+
+export interface Inventory {
+  sweep_id: string;
+  asset_id: string;
+  asset_name: string;
+  hub_id: string;
+  scope_id: string;
+  scope_name: string;
+  version: string | null;
+  commit: string | null;
+  created_at: string;
+  available: boolean;
+  truncated: boolean;
+  components: Component[];
 }
 
 export type Lifecycle = "development" | "live" | "retiring";
@@ -345,6 +403,12 @@ export interface ScopeSummary {
   criticality: Criticality | null;
 }
 
+export interface SeenIn {
+  sweep_id: string;
+  at: string;
+  version: string | null;
+}
+
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 
 export interface StatusChange {
@@ -461,4 +525,11 @@ export interface Versions {
   listed_at: string | null;
   is_listing: boolean;
   error: string | null;
+}
+
+export interface Vulnerability {
+  finding_id: string;
+  severity: Severity;
+  advisory: string;
+  status: FindingStatus;
 }

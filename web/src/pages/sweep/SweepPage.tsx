@@ -3,6 +3,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { Text } from "@astryxdesign/core/Text";
+import { Package } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
 
@@ -10,15 +11,23 @@ import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
 import { FindingFilters } from "../../features/findings/FindingFilters";
 import { matches, type Filters } from "../../features/findings/status";
+import { Facts } from "../../features/shell/Facts";
 import { PageHeader } from "../../features/shell/PageHeader";
 import { LoadError, Loading } from "../../features/shell/States";
 import { useShowHub, useWorkspace } from "../../features/shell/workspace";
 import { FindingList } from "../../features/sweeps/FindingList";
 import { SweepCoverage } from "../../features/sweeps/SweepCoverage";
-import { isWaiting, outcome, STATUS_NAMES, versionName } from "../../features/sweeps/labels";
+import { SeverityBadge } from "../../features/sweeps/SeverityBadge";
+import { isWaiting, outcome, SEVERITY_NAMES, STATUS_NAMES, versionName } from "../../features/sweeps/labels";
 import { when } from "../../features/sweeps/SweepRows";
 import { usePolling } from "../../features/sweeps/usePolling";
-import type { SweepDetail, SweepSummary } from "../../types/api";
+import type { Severity, SweepDetail, SweepSummary } from "../../types/api";
+
+// From the request to the result, so it includes any time spent waiting.
+function duration(from: string, to: string) {
+  const seconds = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
 
 export function SweepPage() {
   const sweepId = encodeURIComponent(useParams().sweepId ?? "");
@@ -55,15 +64,27 @@ export function SweepPage() {
           { label: detail.asset_name, href: `/assets/${detail.asset_id}` },
           { label: "Sweep" },
         ]}
-        meta={
-          <Text color="secondary">
-            {STATUS_NAMES[detail.status]}. {versionName(detail.version)}. Requested {when(detail.created_at)}.
-            {detail.commit && ` Commit ${detail.commit.slice(0, 12)}.`}
-          </Text>
+        actions={
+          detail.has_sbom && (
+            <Button label="SBOM Inventory" icon={<Package aria-hidden="true" size={18} />} onClick={() => void navigate(`/sweeps/${detail.id}/sbom`)} />
+          )
         }
-      />
+      >
+        <Facts
+          label="Sweep summary"
+          items={[
+            ["Status", STATUS_NAMES[detail.status]],
+            ["Version", versionName(detail.version)],
+            ["Requested", when(detail.created_at)],
+            ["Commit", detail.commit?.slice(0, 12)],
+            ["Duration", detail.finished_at && duration(detail.created_at, detail.finished_at)],
+            ["Findings", detail.status === "finished" && String(detail.finding_count)],
+          ]}
+        />
+      </PageHeader>
       {error && <Banner status="error" role="alert" title={error} />}
-      <div role="status">
+      {/* Kept in the page for screen readers, without taking space when there is nothing to say. */}
+      <div role="status" className={isWaiting(detail.status) ? "" : "sr-only"}>
         {isWaiting(detail.status) && (
           <div className="flex items-center gap-3">
             <Spinner />
@@ -93,11 +114,34 @@ export function SweepPage() {
       )}
       {detail.findings.length > 0 && (
         <>
-          <Text as="p">
-            {outcome(detail)}. Unconfirmed means nothing has proven yet that it can be used against you.
-            {detail.finding_count > detail.findings.length && ` Showing the first ${detail.findings.length}.`}
-          </Text>
-          <FindingFilters value={filters} onChange={setFilters} />
+          {/* Each count also filters the list. */}
+          <div role="group" aria-label="Findings by severity" className="flex flex-wrap gap-2">
+            {(Object.keys(SEVERITY_NAMES) as Severity[]).map((severity) => {
+              const count = detail.findings.filter((finding) => finding.severity === severity).length;
+              const isChosen = filters.severity === severity;
+              return (
+                count > 0 && (
+                  <button
+                    key={severity}
+                    type="button"
+                    aria-pressed={isChosen}
+                    onClick={() => setFilters({ ...filters, severity: isChosen ? "" : severity })}
+                    className={`flex min-w-32 items-center justify-between gap-3 rounded-lg border px-3 py-2 hover:bg-accent-muted ${isChosen ? "border-2 border-primary" : "border-border"}`}
+                  >
+                    <SeverityBadge severity={severity} />
+                    <Text weight="semibold">{count}</Text>
+                  </button>
+                )
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Text type="supporting" color="secondary">
+              Unconfirmed means nothing has proven yet that it can be used against you.
+              {detail.finding_count > detail.findings.length && ` Showing the first ${detail.findings.length}.`}
+            </Text>
+            <FindingFilters value={filters} onChange={setFilters} />
+          </div>
           {shown.length === 0 && <Text as="p">No findings match these filters.</Text>}
           <FindingList findings={shown} onChanged={() => void sweep.reload()} />
         </>

@@ -5,7 +5,6 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
 
 from app.auth.dependencies import CurrentUser, Database, require_same_origin
 from app.core.permissions import (
@@ -22,13 +21,14 @@ from app.schemas.findings import AssetOption
 from app.schemas.sweeps import (
     Comparison,
     FindingSummary,
+    Inventory,
     SweepDetail,
     SweepRequest,
     SweepSummary,
     Versions,
 )
-from app.services import branches, comparison, sweeps, versions
-from shared.db import Asset, ScannerRun, Sweep
+from app.services import branches, comparison, inventory, sweeps, versions
+from shared.db import Asset, Sweep
 from shared.findings import FindingStatus, Severity
 
 router = APIRouter(prefix="/api/v1")
@@ -153,15 +153,37 @@ def download_sbom(sweep_id: uuid.UUID, user: CurrentUser, db: Database) -> JSONR
     if sweep is None:
         raise not_found()
     scope_access(db, user, db.get_one(Asset, sweep.asset_id).scope_id)
-    query = select(ScannerRun.sbom).where(
-        ScannerRun.sweep_id == sweep.id, ScannerRun.sbom.is_not(None)
-    )
-    document = db.scalar(query.limit(1))
+    document = inventory.document_for(db, sweep.id)
     if document is None:
         raise not_found()
     # Always a download: its contents come from the scanned repository.
     headers = {"Content-Disposition": f'attachment; filename="sbom-{sweep.id}.cdx.json"'}
     return JSONResponse(document, headers=headers)
+
+
+@router.get("/sweeps/{sweep_id}/components")
+def read_components(sweep_id: uuid.UUID, user: CurrentUser, db: Database) -> Inventory:
+    sweep = db.get(Sweep, sweep_id)
+    if sweep is None:
+        raise not_found()
+    asset = db.get_one(Asset, sweep.asset_id)
+    access = scope_access(db, user, asset.scope_id)
+    document = inventory.document_for(db, sweep.id)
+    listed, truncated = inventory.components(db, sweep.id, document) if document else ([], False)
+    return Inventory(
+        sweep_id=sweep.id,
+        asset_id=asset.id,
+        asset_name=asset.name,
+        hub_id=access.hub.id,
+        scope_id=access.scope.id,
+        scope_name=access.scope.name,
+        version=sweep.version,
+        commit=sweep.commit_sha,
+        created_at=sweep.created_at,
+        available=document is not None,
+        truncated=truncated,
+        components=listed,
+    )
 
 
 @router.get("/hubs/{hub_id}/sweeps")
