@@ -9,12 +9,19 @@ def _place(finding: FindingData) -> tuple[str, int, str | None]:
     return finding.path, finding.line, finding.commit
 
 
+def _same_kind(finding: FindingData, check: FindingData) -> bool:
+    """Whether the checker's detector, say "Github", is what the rule "github-pat" looks for."""
+    detector = check.rule_id.split(":")[-1].lower()
+    return detector in finding.rule_id.replace("-", "").lower()
+
+
 def merge(
     found: list[FindingData], checker: list[FindingData]
 ) -> tuple[list[FindingData], list[FindingData]]:
     """Folds the checker's result into the other scanner's finding at the same place.
 
-    A place with several findings is left alone: we could not tell which was checked.
+    A place with several findings, or two kinds of secret, is left alone: we
+    could not tell which was checked.
     """
     count = Counter(map(_place, found))
     checks: dict[tuple[str, int, str | None], list[FindingData]] = {}
@@ -25,7 +32,7 @@ def merge(
     for finding in found:
         place = _place(finding)
         here = checks.get(place, [])
-        if count[place] != 1 or len(here) != 1:
+        if count[place] != 1 or len(here) != 1 or not _same_kind(finding, here[0]):
             merged.append(finding)
             continue
         [check] = here

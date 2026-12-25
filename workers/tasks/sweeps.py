@@ -1,9 +1,11 @@
 import logging
+import time
 import uuid
 from datetime import UTC, datetime
 
 from pydantic import ValidationError
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -18,6 +20,8 @@ from workers.tasks.merge import merge
 
 logger = logging.getLogger(__name__)
 ATTEMPTS = 2
+# No scanner starts after this, which leaves room before the job's own limit.
+SCANNING_SECONDS = 30 * 60
 
 
 def _claim(db: Session, sweep_id: uuid.UUID) -> Sweep | None:
@@ -81,11 +85,77 @@ def _scan(manifest: Manifest, run_id: str, source: docker.Source, verify: bool) 
             hosts = manifest.verify_hosts if verify else None
             output = docker.run_scanner(name, manifest.image, source, database, hosts)
             return ScannerResult.model_validate_json(output)
+        except docker.TookTooLong:
+            raise
         except docker.SandboxError as error:
             problem = error
         except ValidationError:
             problem = docker.SandboxError("The scanner returned results we could not read.")
     raise problem
+
+
+def _save(
+    db: Session, sweep: Sweep, results: dict[str, list[FindingData]], runs: dict[str, ScannerRun]
+) -> list[str]:
+    """Stores what has finished, so a later failure or time limit cannot lose it."""
+    problems = []
+    for name, findings in results.items():
+        try:
+            with db.begin_nested():
+                save_findings(db, sweep, name, findings)
+        except SQLAlchemyError as error:
+            logger.error("Saving %s for %s failed with %s", name, sweep.id, type(error).__name__)
+            runs[name].status = SweepStatus.FAILED
+            problems.append(f"{name}: We could not store its results.")
+    db.commit()
+    return problems
+
+
+def _scan_all(db: Session, sweep: Sweep, manifests: list[Manifest], source: docker.Source) -> None:
+    deadline = time.monotonic() + SCANNING_SECONDS
+    # A scanner that checks another runs after it, and the two are saved together.
+    ordered = sorted(manifests, key=lambda m: (m.confirms or m.name, m.confirms is not None))
+    failures: list[str] = []
+    notes: list[str] = []
+    runs: dict[str, ScannerRun] = {}
+    held: dict[str, list[FindingData]] = {}
+    for at, manifest in enumerate(ordered):
+        run = ScannerRun(
+            sweep_id=sweep.id,
+            scanner=manifest.name,
+            engine_version=manifest.engine_version,
+            status=SweepStatus.FINISHED,
+        )
+        db.add(run)
+        runs[manifest.name] = run
+        try:
+            if time.monotonic() > deadline:
+                raise docker.SandboxError("Not run, because the Sweep took too long.")
+            result = _scan(manifest, sweep.id.hex[:16], source, sweep.verify_secrets)
+            run.raw = [record.model_dump() for record in result.raw]
+            run.truncated = result.output.truncated or result.output.skipped > 0
+            run.sbom = result.output.sbom
+            held[manifest.name] = result.output.findings
+            if result.output.truncated:
+                notes.append(f"{manifest.label}: Only the first 5,000 results were kept.")
+            if result.output.skipped:
+                notes.append(
+                    f"{manifest.label}: {result.output.skipped} files could not be checked."
+                )
+        except docker.SandboxError as error:
+            run.status = SweepStatus.FAILED
+            failures.append(f"{manifest.label}: {error}")
+        checked = manifest.confirms
+        if checked in held and manifest.name in held:
+            held[checked], held[manifest.name] = merge(held[checked], held[manifest.name])
+        waiting = at + 1 < len(ordered) and ordered[at + 1].confirms == manifest.name
+        if not waiting:
+            failures += _save(db, sweep, held, runs)
+            held = {}
+    failed = sum(run.status is SweepStatus.FAILED for run in runs.values())
+    sweep.status = SweepStatus.FAILED if failed == len(manifests) else SweepStatus.FINISHED
+    # One of each at most, so a note about missing results is never pushed out.
+    sweep.message = " ".join(notes[:1] + failures[:1])[:300] or None
 
 
 def execute(db: Session, sweep_id: uuid.UUID) -> None:
@@ -102,40 +172,7 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
             raise docker.SandboxError("This Asset cannot be scanned yet.")
         with docker.fetched_repository(run_id, url, sweep.version) as source:
             sweep.commit_sha = source.commit
-            failures, notes = [], []
-            results: dict[str, list[FindingData]] = {}
-            for manifest in manifests:
-                run = ScannerRun(
-                    sweep_id=sweep.id,
-                    scanner=manifest.name,
-                    engine_version=manifest.engine_version,
-                    status=SweepStatus.FINISHED,
-                )
-                db.add(run)
-                try:
-                    result = _scan(manifest, run_id, source, sweep.verify_secrets)
-                    run.raw = [record.model_dump() for record in result.raw]
-                    results[manifest.name] = result.output.findings
-                    run.truncated = result.output.truncated
-                    run.sbom = result.output.sbom
-                    if result.output.truncated:
-                        notes.append("There were too many results. Only the first 5,000 were kept.")
-                except docker.SandboxError as error:
-                    run.status = SweepStatus.FAILED
-                    failures.append(f"{manifest.label}: {error}")
-            for manifest in manifests:
-                checked = manifest.confirms
-                if checked in results and manifest.name in results:
-                    results[checked], results[manifest.name] = merge(
-                        results[checked], results[manifest.name]
-                    )
-            for name, findings in results.items():
-                save_findings(db, sweep, name, findings)
-        sweep.status = (
-            SweepStatus.FAILED if len(failures) == len(manifests) else SweepStatus.FINISHED
-        )
-        problems = failures + notes
-        sweep.message = problems[0] if problems else None
+            _scan_all(db, sweep, manifests, source)
     except docker.SandboxError as error:
         sweep.status, sweep.message = SweepStatus.FAILED, str(error)
     except Exception as error:  # noqa: BLE001 - any failure must end the Sweep

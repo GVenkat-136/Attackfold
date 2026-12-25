@@ -1,10 +1,11 @@
 """The one finding format. Every scanner produces it, and nothing else is stored."""
 
+import re
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Severity(StrEnum):
@@ -21,8 +22,17 @@ class ProofStatus(StrEnum):
     DISMISSED = "dismissed"
 
 
+# Postgres refuses NUL in text, and none of these belong in a finding.
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
 class FindingData(BaseModel):
     """Scanner output is untrusted, so every text field has a size limit."""
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def drop_control_characters(cls, value: object) -> object:
+        return _CONTROL.sub("", value) if isinstance(value, str) else value
 
     rule_id: str = Field(max_length=200)
     title: str = Field(max_length=300)
@@ -52,6 +62,11 @@ class RawRecord(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    @field_validator("rule", "path", "commit", mode="before")
+    @classmethod
+    def drop_control_characters(cls, value: object) -> object:
+        return _CONTROL.sub("", value) if isinstance(value, str) else value
+
     rule: str = Field(max_length=200)
     path: str = Field(max_length=1000)
     line: int = Field(ge=0)
@@ -68,5 +83,7 @@ class ScannerOutput(BaseModel):
     engine_version: str = Field(max_length=50)
     findings: list[FindingData] = Field(max_length=5000)
     truncated: bool = False
+    # Files the scanner could not check, so their findings are not known.
+    skipped: int = Field(default=0, ge=0)
     # A CycloneDX document. Its size is limited with the rest of the output.
     sbom: dict[str, Any] | None = None

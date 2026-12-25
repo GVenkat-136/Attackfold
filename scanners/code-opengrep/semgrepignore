@@ -1,0 +1,5 @@
+# Ours, not the repository's: what is not the project's own code.
+.git/
+node_modules/
+vendor/
+*.min.js

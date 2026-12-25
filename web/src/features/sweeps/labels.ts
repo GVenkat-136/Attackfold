@@ -29,4 +29,4 @@ export function outcome(sweep: Pick<SweepSummary, "status" | "finding_count">): 
 export const versionName = (version: string | null) => version ?? "Default branch";
 
 /** The scan types a scanner exists for. The server makes the real decision. */
-export const SCANNABLE = ["secrets", "dependencies", "containers_sbom"];
+export const SCANNABLE = ["secrets", "dependencies", "containers_sbom", "code"];

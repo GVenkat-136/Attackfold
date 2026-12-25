@@ -28,7 +28,8 @@ def execute(db: Session, asset_id: uuid.UUID) -> None:
     try:
         if url is None:
             raise docker.SandboxError("This repository cannot be read yet.")
-        output = docker.repository_versions(f"v{asset_id.hex[:15]}", url)
+        # Unique, so a second request cannot remove the first one's containers.
+        output = docker.repository_versions(f"v{uuid.uuid4().hex[:15]}", url)
         names = Names.model_validate_json(output)
         # Repository names are untrusted. Keep only ones we would accept back.
         listing.branches = sorted(filter(valid_version, names.branches))

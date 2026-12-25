@@ -1,0 +1,13 @@
+{
+  "name": "code-opengrep",
+  "label": "Code",
+  "engine": "opengrep",
+  "engine_version": "2.2.0",
+  "license": "LGPL-2.1 engine. Rules: elttam (MIT) and our own.",
+  "image": "attackfold/code-opengrep:2.2.0",
+  "scan_types": ["code"],
+  "asset_kinds": ["repository"],
+  "inputs": "A bare git repository mounted read only at /src.",
+  "outputs": "Findings in the common format as JSON on standard output.",
+  "permissions": "No network, read-only file system, no privileges."
+}

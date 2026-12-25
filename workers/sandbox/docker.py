@@ -29,6 +29,10 @@ class SandboxError(Exception):
     """Carries a sentence that is safe to show. Container output is never included."""
 
 
+class TookTooLong(SandboxError):
+    """Trying again would only take as long again."""
+
+
 @dataclass
 class Source:
     volume: str
@@ -101,7 +105,7 @@ def _run(name: str, timeout: int, *args: str) -> tuple[int, bytes]:
             raise SandboxError("The scanner failed.")
         code = process.wait()
         if not timer.is_alive():
-            raise SandboxError("The scan took too long and was stopped.")
+            raise TookTooLong("The scan took too long and was stopped.")
         return code, output
     finally:
         timer.cancel()

@@ -51,3 +51,15 @@ def test_credentials_in_addresses_are_removed() -> None:
     address = "https://bob:hunter2@example.com/p.tgz"
     cleaned = json.dumps(converter.clean({"components": [{"purl": address, address: [address]}]}))
     assert "hunter2" not in cleaned and "https://example.com/p.tgz" in cleaned
+
+
+def test_encoded_and_token_shaped_credentials_are_removed() -> None:
+    purl = "pkg:npm/p@git%2Bhttps:%2F%2Ftok3n%40github.com%2Fo%2Fp.git%23abc"
+    query = "https://example.com/p.tgz?access_token=abc123&v=1"
+    cleaned = json.dumps(converter.clean([purl, query, "ghp_" + "a1" * 18]))
+    assert "tok3n" not in cleaned and "abc123" not in cleaned and "ghp_" not in cleaned
+
+
+def test_an_address_is_cleaned_before_it_is_cut_short() -> None:
+    item = {**ITEM, "InstalledVersion": "https://" + "s3cret" * 30 + "@example.com/p"}
+    assert "s3cret" not in json.dumps(converter.convert(report(item))[0])

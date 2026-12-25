@@ -10,12 +10,14 @@ function Details({ finding }: { finding: FindingSummary }) {
   const isLine = finding.line > 0;
   const facts = [
     ["Where", isLine ? `${finding.path}, line ${finding.line}` : finding.path],
-    ...(isLine
+    // Only secrets come from a commit. Dependencies name an advisory instead.
+    ...(finding.commit
       ? [
-          ["Commit", finding.commit ? finding.commit.slice(0, 12) : "Unknown"],
+          ["Commit", finding.commit.slice(0, 12)],
           ["Author", finding.author ?? "Unknown"],
         ]
-      : [["Advisory", finding.cve ?? finding.rule_id]]),
+      : []),
+    ...(isLine ? [["Rule", finding.rule_id]] : [["Advisory", finding.cve ?? finding.rule_id]]),
     ...(finding.cvss === null ? [] : [["CVSS Score", finding.cvss.toFixed(1)]]),
     ["Classification", [finding.cwe, finding.owasp].filter(Boolean).join(". ")],
     ["Proof", finding.proof_reason],

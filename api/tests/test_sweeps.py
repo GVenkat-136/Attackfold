@@ -96,6 +96,11 @@ def sandbox(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
                 "findings": state.get("checked", []),
             }
             return json.dumps({"output": output, "raw": []}).encode()
+        if "opengrep" in image:
+            if state["error"]:
+                raise docker.SandboxError(str(state["error"]))
+            output = {"engine": "opengrep", "engine_version": "2.2.0", "findings": []}
+            return json.dumps({"output": output, "raw": []}).encode()
         state["scans"] = int(str(state["scans"])) + 1
         if database:
             output = {
@@ -213,7 +218,6 @@ def test_results_that_do_not_fit_the_format_are_refused(
         {"target": "https://github.com.evil.example/a/b"},
         {"target": "https://github.com:8443/a/b"},
         {"target": "https://github.com/only-owner"},
-        {"scan_types": ["code"]},
         {"kind": "web_app", "target": "https://github.com/a/b", "scan_types": ["dynamic"]},
     ],
 )
@@ -280,14 +284,15 @@ def test_sweeps_wait_in_their_own_queue() -> None:
     assert route("workers.tasks.verification.verify_asset")["queue"] == "fast"
 
 
-def test_dependencies_add_findings_an_sbom_and_say_what_was_not_scanned(
+def test_every_selected_scan_runs_and_dependencies_bring_an_sbom(
     world: World, sandbox: dict[str, object]
 ) -> None:
     sandbox["dependencies"] = [finding(9, cve="CVE-2021-23337", cvss=7.2, line=0, commit=None)]
     asset = add_asset(world, scan_types=["secrets", "dependencies", "code"])
     done = run(world, start(world, asset).json()[0]["id"])
-    assert [s["engine"] for s in done["scanners"]] == ["trivy", "gitleaks", "trufflehog"]  # type: ignore[attr-defined]
-    assert done["not_scanned"] == ["code"] and done["has_sbom"]
+    engines = [s["engine"] for s in done["scanners"]]  # type: ignore[attr-defined]
+    assert engines == ["opengrep", "trivy", "gitleaks", "trufflehog"]
+    assert done["not_scanned"] == [] and done["has_sbom"]
     assert {f["cve"] for f in done["findings"]} == {None, "CVE-2021-23337"}  # type: ignore[attr-defined]
     download = world.client.get(f"/api/v1/sweeps/{done['id']}/sbom")
     assert download.json() == {"bomFormat": "CycloneDX"}
@@ -338,3 +343,23 @@ def test_a_secret_only_one_scanner_saw_is_kept(world: World, sandbox: dict[str, 
     sandbox["checked"] = [checked(7, "unconfirmed")]
     done = run(world, start(world, add_asset(world)).json()[0]["id"])
     assert sorted(f["line"] for f in done["findings"]) == [1, 7]  # type: ignore[attr-defined]
+
+
+def test_two_kinds_of_secret_on_one_line_stay_two_findings(
+    world: World, sandbox: dict[str, object]
+) -> None:
+    other = checked(1, "confirmed")
+    other["rule_id"] = "trufflehog:Stripe"
+    sandbox["checked"] = [other]
+    done = run(world, start(world, add_asset(world)).json()[0]["id"])
+    proofs = {f["rule_id"]: f["proof_status"] for f in done["findings"]}  # type: ignore[attr-defined]
+    assert proofs == {"github-pat": "unconfirmed", "trufflehog:Stripe": "confirmed"}
+
+
+def test_a_control_character_does_not_lose_the_sweep(
+    world: World, sandbox: dict[str, object]
+) -> None:
+    sandbox["findings"] = [finding(1, evidence="a\x00b", path="p\x00.py")]
+    done = run(world, start(world, add_asset(world)).json()[0]["id"])
+    assert done["status"] == "finished"
+    assert done["findings"][0]["evidence"] == "ab"  # type: ignore[index]
