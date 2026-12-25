@@ -160,7 +160,6 @@ export function AssetList({ hubId, scopeId, canManage }: Props) {
                     <IconButton
                       label={`Open ${asset.name}`}
                       tooltip="Open Asset"
-                      variant="ghost"
                       icon={<ArrowRight aria-hidden="true" size={18} />}
                       href={`/assets/${asset.id}`}
                     />
@@ -168,7 +167,6 @@ export function AssetList({ hubId, scopeId, canManage }: Props) {
                       <IconButton
                         label={`Delete ${asset.name}`}
                         tooltip="Delete Asset"
-                        variant="ghost"
                         icon={<Trash2 aria-hidden="true" size={18} />}
                         onClick={() => setRemoving(asset)}
                       />

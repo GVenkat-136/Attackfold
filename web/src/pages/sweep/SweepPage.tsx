@@ -19,15 +19,9 @@ import { FindingList } from "../../features/sweeps/FindingList";
 import { SweepCoverage } from "../../features/sweeps/SweepCoverage";
 import { SeverityBadge } from "../../features/sweeps/SeverityBadge";
 import { isWaiting, outcome, SEVERITY_NAMES, STATUS_NAMES, versionName } from "../../features/sweeps/labels";
-import { when } from "../../features/sweeps/SweepRows";
+import { duration, when } from "../../features/sweeps/SweepRows";
 import { usePolling } from "../../features/sweeps/usePolling";
 import type { Severity, SweepDetail, SweepSummary } from "../../types/api";
-
-// From the request to the result, so it includes any time spent waiting.
-function duration(from: string, to: string) {
-  const seconds = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
-  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
-}
 
 export function SweepPage() {
   const sweepId = encodeURIComponent(useParams().sweepId ?? "");
@@ -61,7 +55,7 @@ export function SweepPage() {
         crumbs={[
           { label: me.hubs.find((h) => h.id === detail.hub_id)?.name ?? "Hub", href: `/hubs/${detail.hub_id}` },
           { label: detail.scope_name, href: `/scopes/${detail.scope_id}` },
-          { label: detail.asset_name, href: `/assets/${detail.asset_id}` },
+          { label: detail.asset_name, href: `/assets/${detail.asset_id}?tab=sweeps` },
           { label: "Sweep" },
         ]}
         actions={
@@ -143,7 +137,7 @@ export function SweepPage() {
             <FindingFilters value={filters} onChange={setFilters} />
           </div>
           {shown.length === 0 && <Text as="p">No findings match these filters.</Text>}
-          <FindingList findings={shown} onChanged={() => void sweep.reload()} />
+          <FindingList findings={shown} sweepId={detail.id} onChanged={() => void sweep.reload()} />
         </>
       )}
     </>

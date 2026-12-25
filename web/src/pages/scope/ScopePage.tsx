@@ -81,7 +81,6 @@ export function ScopePage() {
               <IconButton
                 label="Delete Scope"
                 tooltip="Delete Scope"
-                variant="ghost"
                 icon={<Trash2 aria-hidden="true" size={18} />}
                 onClick={() => setDeleting(true)}
               />

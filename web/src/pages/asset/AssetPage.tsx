@@ -11,7 +11,6 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 import { request } from "../../features/api/client";
 import { useResource } from "../../features/api/useResource";
 import { ENVIRONMENT_NAMES } from "../../features/assets/assetOptions";
-import { AssetFindings } from "../../features/assets/AssetFindings";
 import { AssetSweeps } from "../../features/assets/AssetSweeps";
 import { ProfileForm } from "../../features/assets/ProfileForm";
 import { TargetSection } from "../../features/assets/TargetSection";
@@ -31,8 +30,6 @@ export function AssetPage() {
   const [isDeleting, setDeleting] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Goes up when a Sweep ends, so the findings below load again.
-  const [swept, setSwept] = useState(0);
 
   useShowHub(asset.result?.ok ? asset.result.data.hub_id : null);
   const { me } = useWorkspace();
@@ -86,7 +83,6 @@ export function AssetPage() {
               <IconButton
                 label="Delete Asset"
                 tooltip="Delete Asset"
-                variant="ghost"
                 icon={<Trash2 aria-hidden="true" size={18} />}
                 onClick={() => setDeleting(true)}
               />
@@ -132,15 +128,12 @@ export function AssetPage() {
       {tab === "targets" && <TargetSection asset={detail} onChange={asset.reload} slot={slot} />}
       {tab === "sweeps" && (
         <>
-          <AssetSweeps asset={detail} slot={slot} onSweepEnd={() => setSwept((count) => count + 1)} />
-          {hasRepository && (
-            <AssetFindings
-              hubId={detail.hub_id}
-              assetId={detail.id}
-              version={swept}
-              // An empty list must not read as "safe".
-              note={hasLive ? "Live targets are not scanned yet, so they may not be safe." : undefined}
-            />
+          <AssetSweeps asset={detail} slot={slot} />
+          {/* A Sweep with no findings must not read as "safe". */}
+          {hasRepository && hasLive && (
+            <Text type="supporting" color="secondary">
+              Live targets are not scanned yet, so they may not be safe.
+            </Text>
           )}
         </>
       )}

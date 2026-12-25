@@ -3,7 +3,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { Play } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 
@@ -22,7 +22,6 @@ type Props = {
   targetId: string;
   branch: string | null;
   canRun: boolean;
-  onSweepEnd: () => void;
   /** Which repository, when the Asset has several. */
   chooser?: ReactNode;
   /** Where in the page header the controls go. */
@@ -31,7 +30,7 @@ type Props = {
 
 const LATEST = 3;
 
-export function SweepPanel({ assetId, targetId, branch, canRun, onSweepEnd, chooser, slot }: Props) {
+export function SweepPanel({ assetId, targetId, branch, canRun, chooser, slot }: Props) {
   const path = `/api/v1/assets/${assetId}/sweeps`;
   const sweeps = useResource<SweepSummary[]>(`${path}?target_id=${targetId}`);
   const navigate = useNavigate();
@@ -41,11 +40,6 @@ export function SweepPanel({ assetId, targetId, branch, canRun, onSweepEnd, choo
   const [versions, setVersions] = useState<string[]>([DEFAULT_BRANCH]);
   const waiting = sweeps.result?.ok ? sweeps.result.data.filter((s) => isWaiting(s.status)).length : 0;
   usePolling(waiting > 0, sweeps.reload);
-  const before = useRef(0);
-  useEffect(() => {
-    if (waiting < before.current) onSweepEnd();
-    before.current = waiting;
-  }, [waiting, onSweepEnd]);
 
   if (!sweeps.result) return <Loading />;
   if (!sweeps.result.ok) return <LoadError {...sweeps.result} onRetry={() => void sweeps.reload()} />;

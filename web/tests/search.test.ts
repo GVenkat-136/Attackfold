@@ -20,5 +20,6 @@ test("Scopes and Assets are found by name, whatever the case", () => {
 test("owner screens are not offered to others, and unbuilt ones say so", () => {
   assert.deepEqual(matching(entries, "members"), []);
   assert.equal(matching(entries, "assistant")[0]?.auxiliaryData.kind, "Coming Soon");
-  assert.equal(matching(entries, "findings")[0]?.auxiliaryData.kind, "Page");
+  // Findings are read inside a Sweep, so search offers no page of them.
+  assert.deepEqual(matching(entries, "findings"), []);
 });

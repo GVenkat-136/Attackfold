@@ -23,6 +23,14 @@ class Versions(BaseModel):
     error: str | None
 
 
+class SeverityCounts(BaseModel):
+    critical: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+    info: int = 0
+
+
 class SweepSummary(BaseModel):
     id: uuid.UUID
     asset_id: uuid.UUID
@@ -39,6 +47,8 @@ class SweepSummary(BaseModel):
     created_at: datetime
     finished_at: datetime | None
     finding_count: int
+    severities: SeverityCounts
+    requested_by: str
 
 
 class ScannerState(BaseModel):

@@ -3,7 +3,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { useId, type ReactNode } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 
 import { useResource } from "../../features/api/useResource";
 import { FINDING_STATUS_NAMES } from "../../features/findings/status";
@@ -59,7 +59,10 @@ const seen = (at: SeenIn | null) =>
 
 /** One vulnerability in full. Everything from a scan is shown as plain text. */
 export function FindingPage() {
-  const findingId = encodeURIComponent(useParams().findingId ?? "");
+  const params = useParams();
+  const findingId = encodeURIComponent(params.findingId ?? "");
+  const sweepId = encodeURIComponent(params.sweepId ?? "");
+  const fromSbom = useLocation().pathname.includes("/sbom/");
   const finding = useResource<FindingDetail>(`/api/v1/findings/${findingId}`);
   const { me } = useWorkspace();
   useShowHub(finding.result?.ok ? finding.result.data.hub_id : null);
@@ -78,6 +81,8 @@ export function FindingPage() {
           { label: me.hubs.find((h) => h.id === detail.hub_id)?.name ?? "Hub", href: `/hubs/${detail.hub_id}` },
           { label: detail.scope_name, href: `/scopes/${detail.scope_id}` },
           { label: detail.asset_name, href: `/assets/${detail.asset_id}?tab=sweeps` },
+          { label: "Sweep", href: `/sweeps/${sweepId}` },
+          ...(fromSbom ? [{ label: "SBOM", href: `/sweeps/${sweepId}/sbom` }] : []),
           { label: "Finding" },
         ]}
         badge={<SeverityBadge severity={detail.severity} />}

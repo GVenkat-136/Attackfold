@@ -11,11 +11,13 @@ import { SeverityBadge } from "./SeverityBadge";
 
 type Props = {
   findings: FindingSummary[];
+  /** The Sweep being read, so the finding's page leads back to it. */
+  sweepId: string;
   /** Called after a status change, so the caller can load the list again. */
   onChanged: () => void;
 };
 
-export function FindingList({ findings, onChanged }: Props) {
+export function FindingList({ findings, sweepId, onChanged }: Props) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [isEditing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
@@ -86,7 +88,7 @@ export function FindingList({ findings, onChanged }: Props) {
                 <SeverityBadge severity={finding.severity} />
               </div>
               <div className="flex min-w-0 flex-col">
-                <Link href={`/findings/${finding.id}`} weight="semibold">
+                <Link href={`/sweeps/${sweepId}/findings/${finding.id}`} weight="semibold">
                   {finding.title}
                 </Link>
                 <Text type="supporting" color="secondary" wordBreak="break-all">

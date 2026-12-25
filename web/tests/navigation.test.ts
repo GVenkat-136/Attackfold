@@ -31,7 +31,8 @@ test("one menu item is highlighted for each address", () => {
   assert.deepEqual(active("/hubs/h1/activity"), ["Activity"]);
   // Reached from the Overview, so nothing in the sidebar claims them.
   assert.deepEqual(active("/hubs/h1/findings"), []);
-  assert.ok(LINKED.some((entry) => entry.path === "findings"));
+  // Findings are read inside a Sweep, so they have no page of their own in the Hub.
+  assert.ok(!LINKED.some((entry) => entry.path === "findings"));
   // Scope and Asset pages highlight their Scope in the nested list instead.
   assert.deepEqual(active("/scopes/s1/members"), []);
   assert.deepEqual(active("/profile"), []);

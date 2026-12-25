@@ -44,7 +44,6 @@ const ICONS: Record<AnyIcon, LucideIcon> = {
   plan: CreditCard,
   integrations: Plug,
   sweeps: Radar,
-  findings: ShieldAlert,
   fixes: GitPullRequest,
   assistant: MessageSquare,
   scopes: Layers,

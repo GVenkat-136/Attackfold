@@ -70,7 +70,6 @@ export function HubPage() {
       )}
       <nav aria-label="All results" className="flex flex-wrap gap-4">
         <Link href={`/hubs/${hubId}/assets`}>All Assets</Link>
-        <Link href={`/hubs/${hubId}/findings`}>All Findings</Link>
         <Link href={`/hubs/${hubId}/sweeps`}>All Sweeps</Link>
       </nav>
       <section aria-labelledby="scopes-heading" className="flex flex-col gap-4">

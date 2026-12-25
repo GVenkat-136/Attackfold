@@ -411,6 +411,14 @@ export interface SeenIn {
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 
+export interface SeverityCounts {
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  info: number;
+}
+
 export interface StatusChange {
   status: FindingStatus;
   reason: string;
@@ -432,6 +440,8 @@ export interface SweepDetail {
   created_at: string;
   finished_at: string | null;
   finding_count: number;
+  severities: SeverityCounts;
+  requested_by: string;
   hub_id: string;
   can_run: boolean;
   scanners: ScannerState[];
@@ -463,6 +473,8 @@ export interface SweepSummary {
   created_at: string;
   finished_at: string | null;
   finding_count: number;
+  severities: SeverityCounts;
+  requested_by: string;
 }
 
 export interface TargetDetail {

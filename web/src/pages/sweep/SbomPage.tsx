@@ -24,7 +24,7 @@ const COLUMNS =
   "lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,1.2fr)_minmax(0,2fr)] lg:items-start lg:gap-4";
 const HEADINGS = ["Component", "License", "Found In", "Vulnerabilities"];
 
-function Row({ component }: { component: Component }) {
+function Row({ component, sweepId }: { component: Component; sweepId: string }) {
   const open = component.vulnerabilities.filter((item) => item.status === "open");
   const handled = component.vulnerabilities.length - open.length;
   return (
@@ -50,7 +50,7 @@ function Row({ component }: { component: Component }) {
         {open.map((item) => (
           <span key={item.finding_id} className="flex flex-wrap items-center gap-2">
             <SeverityBadge severity={item.severity} />
-            <Link href={`/findings/${item.finding_id}`}>{item.advisory}</Link>
+            <Link href={`/sweeps/${sweepId}/sbom/findings/${item.finding_id}`}>{item.advisory}</Link>
           </span>
         ))}
         {handled > 0 && (
@@ -161,7 +161,7 @@ export function SbomPage() {
               </div>
               <ul className="flex flex-col">
                 {shown.slice(0, limit).map((item) => (
-                  <Row key={`${item.name}@${item.version}@${item.files.join()}`} component={item} />
+                  <Row key={`${item.name}@${item.version}@${item.files.join()}`} component={item} sweepId={detail.sweep_id} />
                 ))}
               </ul>
             </div>

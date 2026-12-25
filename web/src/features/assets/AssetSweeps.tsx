@@ -8,9 +8,9 @@ import { SweepPanel } from "../sweeps/SweepPanel";
 import { placeText } from "./assetOptions";
 
 /** The Sweeps of each repository of an Asset. Only repositories can be scanned today. */
-type Props = { asset: AssetDetail; slot: HTMLElement | null; onSweepEnd: () => void };
+type Props = { asset: AssetDetail; slot: HTMLElement | null };
 
-export function AssetSweeps({ asset, slot, onSweepEnd }: Props) {
+export function AssetSweeps({ asset, slot }: Props) {
   const [repositoryId, setRepositoryId] = useState<string | null>(null);
   const repositories = asset.targets.filter((target) => target.type === "repository");
   const repository = repositories.find((item) => item.id === repositoryId) ?? repositories[0];
@@ -51,7 +51,6 @@ export function AssetSweeps({ asset, slot, onSweepEnd }: Props) {
       branch={repository.branch}
       canRun={asset.can_manage}
       slot={slot}
-      onSweepEnd={onSweepEnd}
       chooser={chooser}
     />
   );

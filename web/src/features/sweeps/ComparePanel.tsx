@@ -32,7 +32,12 @@ function Result({ result, onChanged }: { result: Comparison; onChanged: () => vo
       {GROUPS.filter(([key]) => result[key].length > 0).map(([key, name]) => (
         <div key={key} className="flex flex-col gap-2">
           <Heading level={3}>{name}</Heading>
-          <FindingList findings={result[key]} onChanged={onChanged} />
+          <FindingList
+            findings={result[key]}
+            // What is no longer found was only seen in the first Sweep.
+            sweepId={key === "fixed" ? result.base.id : result.head.id}
+            onChanged={onChanged}
+          />
         </div>
       ))}
     </div>

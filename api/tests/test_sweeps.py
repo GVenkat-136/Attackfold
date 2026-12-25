@@ -166,6 +166,17 @@ def test_permissions_on_every_route(world: World, sandbox: dict[str, object], pe
         assert responses[3].json() == [] and responses[4].json() == []
 
 
+def test_a_sweep_row_counts_by_severity_and_names_who_asked(
+    world: World, queue: FakeQueue, sandbox: dict[str, object]
+) -> None:
+    sandbox["findings"] = [finding(1), finding(2), finding(3, severity="critical")]
+    asset = add_asset(world)
+    run(world, start(world, asset).json()[0]["id"])
+    [row] = world.client.get(f"/api/v1/assets/{asset}/sweeps").json()
+    assert row["severities"] == {"critical": 1, "high": 2, "medium": 0, "low": 0, "info": 0}
+    assert (row["finding_count"], row["requested_by"]) == (3, "Owner")
+
+
 def test_a_sweep_is_queued_then_saves_its_findings(
     world: World, queue: FakeQueue, sandbox: dict[str, object]
 ) -> None:

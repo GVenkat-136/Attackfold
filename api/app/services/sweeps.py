@@ -1,4 +1,5 @@
 import uuid
+from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
@@ -8,7 +9,13 @@ from sqlalchemy.orm import Session
 from app.core.permissions import HubAccess, ScopeAccess
 from app.core.queue import TaskQueue
 from app.schemas.findings import AssetOption
-from app.schemas.sweeps import FindingSummary, ScannerState, SweepDetail, SweepSummary
+from app.schemas.sweeps import (
+    FindingSummary,
+    ScannerState,
+    SeverityCounts,
+    SweepDetail,
+    SweepSummary,
+)
 from app.services.audit import record
 from app.services.plans import effective_plan
 from shared.db import (
@@ -159,11 +166,18 @@ def summarise(db: Session, sweeps: Iterable[Sweep]) -> list[SweepSummary]:
     sweeps = list(sweeps)
     ids = [sweep.id for sweep in sweeps]
     counted = db.execute(
-        select(SweepFinding.sweep_id, func.count())
+        select(SweepFinding.sweep_id, Finding.severity, func.count())
+        .join(Finding, Finding.id == SweepFinding.finding_id)
         .where(SweepFinding.sweep_id.in_(ids))
-        .group_by(SweepFinding.sweep_id)
+        .group_by(SweepFinding.sweep_id, Finding.severity)
     )
-    counts: dict[uuid.UUID, int] = {sweep_id: number for sweep_id, number in counted}
+    counts: dict[uuid.UUID, dict[str, int]] = defaultdict(dict)
+    for sweep_id, severity, number in counted:
+        counts[sweep_id][severity] = number
+    requesters = select(User.id, User.name).where(
+        User.id.in_([sweep.requested_by for sweep in sweeps])
+    )
+    people: dict[uuid.UUID, str] = {user_id: name for user_id, name in db.execute(requesters)}
     names = {
         asset_id: (asset_name, scope_id, scope_name)
         for asset_id, asset_name, scope_id, scope_name in db.execute(
@@ -195,7 +209,9 @@ def summarise(db: Session, sweeps: Iterable[Sweep]) -> list[SweepSummary]:
                 message=message,
                 created_at=sweep.created_at,
                 finished_at=sweep.finished_at,
-                finding_count=counts.get(sweep.id, 0),
+                finding_count=sum(counts.get(sweep.id, {}).values()),
+                severities=SeverityCounts(**counts.get(sweep.id, {})),
+                requested_by=people[sweep.requested_by],
             )
         )
     return result

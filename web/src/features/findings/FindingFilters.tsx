@@ -8,8 +8,6 @@ const CATEGORIES = { secrets: "Secrets", deps: "Dependencies", code: "Code" };
 type Props = {
   value: Filters;
   onChange: (filters: Filters) => void;
-  /** Left out where every finding belongs to one Asset. */
-  assets?: { id: string; name: string }[];
 };
 
 function Filter({
@@ -40,7 +38,7 @@ function Filter({
   );
 }
 
-export function FindingFilters({ value, onChange, assets }: Props) {
+export function FindingFilters({ value, onChange }: Props) {
   const set = (changes: Partial<Record<keyof Filters, string>>) =>
     onChange({ ...value, ...changes } as Filters);
   return (
@@ -66,15 +64,6 @@ export function FindingFilters({ value, onChange, assets }: Props) {
         value={value.category}
         onPick={(category) => set({ category })}
       />
-      {assets && (
-        <Filter
-          label="Asset"
-          all="All Assets"
-          options={assets.map((asset) => [asset.id, asset.name])}
-          value={value.asset_id}
-          onPick={(asset_id) => set({ asset_id })}
-        />
-      )}
     </div>
   );
 }

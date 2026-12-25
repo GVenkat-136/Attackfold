@@ -2,7 +2,7 @@ import type { Role } from "../../types/api";
 
 export type IconName =
   | "overview" | "members" | "plan" | "integrations" | "sweeps"
-  | "findings" | "fixes" | "assistant" | "profile"
+  | "fixes" | "assistant" | "profile"
   | "assets" | "activity" | "reports"
   | "scopes" | "search" | "bell"
   | "settings" | "preferences" | "help" | "plus" | "chevrons";
@@ -37,7 +37,6 @@ export const IN_PROGRESS: NavEntry[] = [
 /** Reached from the Overview and from search, not from the sidebar. */
 export const LINKED: NavEntry[] = [
   { path: "assets", label: "Assets", icon: "assets" },
-  { path: "findings", label: "Findings", icon: "findings" },
   { path: "sweeps", label: "Sweeps", icon: "sweeps" },
 ];
 
