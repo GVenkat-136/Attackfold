@@ -97,7 +97,6 @@ export function NewAssetPage() {
         <form onSubmit={(event) => void create(event)} className="flex w-full flex-col gap-4">
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
             <FormSection
-              icon="tag"
               title="About the Asset"
               description="The system you are testing. A name and a category are required."
             >
@@ -105,7 +104,7 @@ export function NewAssetPage() {
               <TextArea
                 label="Description"
                 isOptional
-                rows={3}
+                rows={5}
                 width="100%"
                 htmlMaxLength={1000}
                 description="Do not include passwords, tokens or keys."
@@ -113,9 +112,10 @@ export function NewAssetPage() {
                 onChange={setDescription}
               />
             </FormSection>
-            <FormSection icon="grid" title="Type" description="What kind of system it is. It decides what can be tested.">
+            <FormSection title="Type" description="What kind of system it is. It decides what can be tested.">
               <ChoiceCards
                 label="Category"
+                columns={2}
                 names={CATEGORY_NAMES}
                 help={CATEGORY_HELP}
                 icons={CATEGORY_ICONS}
@@ -125,7 +125,7 @@ export function NewAssetPage() {
             </FormSection>
             {category && (
               <FormSection
-                icon="code"
+                isWide
                 title="Source Code"
                 description="Reads your repository. Leave the address empty to add it later."
               >
@@ -134,7 +134,7 @@ export function NewAssetPage() {
             )}
             {category && live && (
               <FormSection
-                icon="live"
+                isWide
                 title="Deployed or Live"
                 description="Tests the running system. Leave the address empty to add it later."
               >

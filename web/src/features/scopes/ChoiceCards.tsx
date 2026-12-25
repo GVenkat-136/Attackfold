@@ -9,14 +9,18 @@ type Props<T extends string> = {
   names: Record<T, string>;
   help: Record<T, string>;
   icons?: Record<T, AnyIcon>;
+  columns: 1 | 2 | 3;
 } & (
   | { multiple: true; value: T[]; onChange: (value: T[]) => void }
   | { multiple?: false; value: T | null; onChange: (value: T | null) => void }
 );
 
+// Written out in full, so Tailwind finds the class names.
+const COLUMNS = { 1: "grid-cols-1", 2: "grid-cols-1 sm:grid-cols-2", 3: "grid-cols-1 sm:grid-cols-3" };
+
 /** Choices shown as cards, each with a line saying what it means. */
 export function ChoiceCards<T extends string>(props: Props<T>) {
-  const { label, names, help, icons } = props;
+  const { label, names, help, icons, columns } = props;
   const isChosen = (key: T) => (props.multiple ? props.value.includes(key) : props.value === key);
   // No tick box or radio on a card: its accent border says it is chosen.
   const cards = (Object.keys(names) as T[]).map((key) => (
@@ -32,8 +36,7 @@ export function ChoiceCards<T extends string>(props: Props<T>) {
       </span>
     </SelectableCard>
   ));
-  // As many to a row as fit.
-  const layout = "!grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3";
+  const layout = `!grid gap-2 ${COLUMNS[columns]}`;
   return props.multiple ? (
     <SelectableCardGroup
       label={label}

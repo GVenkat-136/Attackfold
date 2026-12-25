@@ -114,6 +114,7 @@ export function ScopeForm({ initial, contacts, action, onSave, onCancel }: Props
         >
           <ChoiceCards
             label="Business Criticality"
+            columns={2}
             names={CRITICALITY_NAMES}
             help={CRITICALITY_HELP}
             value={scope.criticality ?? null}
@@ -121,6 +122,7 @@ export function ScopeForm({ initial, contacts, action, onSave, onCancel }: Props
           />
           <ChoiceCards
             label="Lifecycle"
+            columns={3}
             names={LIFECYCLE_NAMES}
             help={LIFECYCLE_HELP}
             value={scope.lifecycle ?? null}
@@ -134,6 +136,7 @@ export function ScopeForm({ initial, contacts, action, onSave, onCancel }: Props
           <ChoiceCards
             multiple
             label="Data Handled"
+            columns={3}
             names={DATA_NAMES}
             help={DATA_HELP}
             value={scope.data_types ?? []}
@@ -147,6 +150,7 @@ export function ScopeForm({ initial, contacts, action, onSave, onCancel }: Props
           <ChoiceCards
             multiple
             label="Standards"
+            columns={3}
             names={COMPLIANCE_NAMES}
             help={COMPLIANCE_HELP}
             value={scope.compliance ?? []}
