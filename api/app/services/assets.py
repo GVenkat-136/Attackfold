@@ -13,6 +13,7 @@ from app.schemas.targets import clean_scan_types, clean_target
 from app.services.audit import record
 from app.services.plans import effective_plan
 from shared.db import (
+    TYPE_OF_KIND,
     Asset,
     AssetKind,
     AuditLog,
@@ -21,6 +22,7 @@ from shared.db import (
     ScanType,
     Scope,
     Sweep,
+    Target,
     User,
     VerificationMethod,
     VerificationStatus,
@@ -61,20 +63,22 @@ class QueueDown(Exception):
     pass
 
 
-def _status(asset: Asset) -> VerificationStatus | None:
-    return asset.proof_state(datetime.now(UTC)) if asset.kind in NEEDS_PROOF else None
+def _status(target: Target) -> VerificationStatus | None:
+    return target.proof_state(datetime.now(UTC)) if target.type in NEEDS_PROOF else None
 
 
-def _message(asset: Asset) -> str | None:
-    state = asset.proof_state(datetime.now(UTC))
+def _message(target: Target) -> str | None:
+    state = target.proof_state(datetime.now(UTC))
     if state is not VerificationStatus.FAILED:
         return None
-    return asset.verification_message or "The check did not finish. Try again."
+    return target.verification_message or "The check did not finish. Try again."
 
 
 def _lock(db: Session, asset: Asset) -> None:
-    """Reads the row again and holds it, so a change and a check result cannot interleave."""
+    """Reads the rows again and holds them, so a change and a check result cannot interleave."""
+    # The Asset first, then its target: the worker takes them in the same order.
     db.refresh(asset, with_for_update=True)
+    db.refresh(asset.primary, with_for_update=True)
 
 
 def _limit_checks(db: Session, user_id: uuid.UUID, host: str, now: datetime) -> None:
@@ -95,10 +99,10 @@ def summarise(asset: Asset) -> AssetSummary:
         id=asset.id,
         name=asset.name,
         kind=asset.kind,
-        target=asset.target,
-        verification_status=_status(asset),
-        environment=asset.environment,
-        exposure=asset.exposure,
+        target=asset.primary.address,
+        verification_status=_status(asset.primary),
+        environment=asset.primary.environment,
+        exposure=asset.primary.exposure,
     )
 
 
@@ -107,28 +111,29 @@ def _place(asset: Asset, body: AssetUpdate) -> None:
     if asset.kind is AssetKind.REPOSITORY:
         return
     if "environment" in body.model_fields_set:
-        asset.environment = body.environment
+        asset.primary.environment = body.environment
     if "exposure" in body.model_fields_set:
-        asset.exposure = body.exposure
+        asset.primary.exposure = body.exposure
 
 
 def describe(asset: Asset, access: ScopeAccess) -> AssetDetail:
+    target = asset.primary
     proof = None
-    if asset.kind in NEEDS_PROOF:
-        host = host_of(asset.target)
+    if target.type in NEEDS_PROOF:
+        host = host_of(target.address)
         proof = Proof(
-            status=asset.proof_state(datetime.now(UTC)),
-            message=_message(asset),
-            verified_at=asset.verified_at,
+            status=target.proof_state(datetime.now(UTC)),
+            message=_message(target),
+            verified_at=target.verified_at,
             dns_record_name=dns_record_name(host),
             file_url=file_url(host),
-            value=proof_value(asset.verification_token),
+            value=proof_value(target.verification_token),
         )
     return AssetDetail(
         **summarise(asset).model_dump(),
-        platform=asset.platform,
-        scan_types=[ScanType(item) for item in asset.scan_types],
-        verify_secrets=asset.verify_secrets,
+        platform=target.platform,
+        scan_types=[ScanType(item) for item in target.scan_types],
+        verify_secrets=target.verify_secrets,
         scope_id=access.scope.id,
         scope_name=access.scope.name,
         hub_id=access.hub.id,
@@ -176,26 +181,25 @@ def _verify_secrets(body: AssetUpdate, scan_types: list[str]) -> bool:
 
 
 def create_asset(db: Session, user_id: uuid.UUID, access: ScopeAccess, body: AssetCreate) -> Asset:
-    target, platform = clean_target(body.kind, body.target, body.platform)
+    address, platform = clean_target(body.kind, body.target, body.platform)
     scan_types = clean_scan_types(body.kind, body.scan_types)
     _check_limit(db, access.hub.id)
-    asset = Asset(
-        scope_id=access.scope.id,
-        name=body.name,
-        kind=body.kind,
-        target=target,
+    target = Target(
+        type=TYPE_OF_KIND[body.kind],
+        address=address,
         platform=platform,
         scan_types=scan_types,
         verify_secrets=_verify_secrets(body, scan_types),
         verification_token=secrets.token_urlsafe(32),
     )
+    asset = Asset(scope_id=access.scope.id, name=body.name, kind=body.kind, primary=target)
     _place(asset, body)
     db.add(asset)
     _save(db)
     detail = {
         "scope_id": str(access.scope.id),
-        "target": target,
-        "verify_secrets": str(asset.verify_secrets),
+        "target": address,
+        "verify_secrets": str(target.verify_secrets),
     }
     record(db, user_id, "asset.created", "asset", asset.id, detail)
     db.commit()
@@ -204,25 +208,27 @@ def create_asset(db: Session, user_id: uuid.UUID, access: ScopeAccess, body: Ass
 
 def update_asset(db: Session, user_id: uuid.UUID, asset: Asset, body: AssetUpdate) -> None:
     _lock(db, asset)
-    target, platform = clean_target(asset.kind, body.target, body.platform)
-    old_target = asset.target
-    if target != asset.target:
-        # Proof belongs to one target. A new target must be proven again.
-        asset.verification_status = VerificationStatus.UNVERIFIED
-        asset.verification_token = secrets.token_urlsafe(32)
-        asset.verification_message = None
-        asset.verified_at = None
-        asset.verified_target = None
-    asset.scan_types = clean_scan_types(asset.kind, body.scan_types)
-    asset.verify_secrets = _verify_secrets(body, asset.scan_types)
-    asset.name, asset.target, asset.platform = body.name, target, platform
+    target = asset.primary
+    address, platform = clean_target(asset.kind, body.target, body.platform)
+    old_address = target.address
+    if address != old_address:
+        # Proof belongs to one address. A new one must be proven again.
+        target.verification_status = VerificationStatus.UNVERIFIED
+        target.verification_token = secrets.token_urlsafe(32)
+        target.verification_message = None
+        target.verified_at = None
+        target.verified_target = None
+    target.scan_types = clean_scan_types(asset.kind, body.scan_types)
+    target.verify_secrets = _verify_secrets(body, target.scan_types)
+    target.address, target.platform = address, platform
+    asset.name = body.name
     _place(asset, body)
     _save(db)
     detail = {
         "scope_id": str(asset.scope_id),
-        "old_target": old_target,
-        "target": target,
-        "verify_secrets": str(asset.verify_secrets),
+        "old_target": old_address,
+        "target": address,
+        "verify_secrets": str(target.verify_secrets),
     }
     record(db, user_id, "asset.updated", "asset", asset.id, detail)
     db.commit()
@@ -239,7 +245,7 @@ def delete_asset(db: Session, user_id: uuid.UUID, asset: Asset) -> None:
     if db.scalar(select(Sweep.id).where(Sweep.asset_id == asset.id, is_active(now)).limit(1)):
         db.rollback()  # Lets go of the lock straight away.
         raise SweepRunning
-    detail = {"scope_id": str(asset.scope_id), "target": asset.target}
+    detail = {"scope_id": str(asset.scope_id), "target": asset.primary.address}
     record(db, user_id, "asset.deleted", "asset", asset.id, detail)
     db.delete(asset)
     db.commit()
@@ -252,34 +258,35 @@ def request_verification(
     method: VerificationMethod,
     queue: TaskQueue,
 ) -> None:
-    if asset.kind not in NEEDS_PROOF:
+    if asset.primary.type not in NEEDS_PROOF:
         raise NoProofNeeded
     _lock(db, asset)
+    target = asset.primary
     now = datetime.now(UTC)
-    host = host_of(asset.target)
-    last = asset.check_requested_at
+    host = host_of(target.address)
+    last = target.check_requested_at
     if last and now - last < timedelta(seconds=SECONDS_BETWEEN_CHECKS):
         raise TooManyChecks("Wait a few seconds before checking again.")
-    started = asset.check_window_started_at
+    started = target.check_window_started_at
     if started is None or now - started >= timedelta(days=1):
-        asset.check_window_started_at, asset.checks_in_window = now, 0
-    if asset.checks_in_window >= CHECKS_PER_DAY:
+        target.check_window_started_at, target.checks_in_window = now, 0
+    if target.checks_in_window >= CHECKS_PER_DAY:
         raise TooManyChecks("This Asset has been checked many times today. Try again tomorrow.")
     _limit_checks(db, user_id, host, now)
-    asset.checks_in_window += 1
-    asset.check_requested_at = now
-    asset.verification_status = VerificationStatus.CHECKING
-    asset.verification_message = None
-    asset.verified_at = None
-    asset.verified_target = None
-    detail = {"method": method.value, "host": host, "target": asset.target}
+    target.checks_in_window += 1
+    target.check_requested_at = now
+    target.verification_status = VerificationStatus.CHECKING
+    target.verification_message = None
+    target.verified_at = None
+    target.verified_target = None
+    detail = {"method": method.value, "host": host, "target": target.address}
     record(db, user_id, "asset.verification_requested", "asset", asset.id, detail)
     db.commit()
     try:
-        args = [str(asset.id), str(user_id), method.value, asset.target, now.isoformat()]
+        args = [str(asset.id), str(user_id), method.value, target.address, now.isoformat()]
         queue.send(TASK_NAME, args)
     except Exception as error:
-        asset.verification_status = VerificationStatus.FAILED
-        asset.verification_message = "We could not start the check. Try again shortly."
+        target.verification_status = VerificationStatus.FAILED
+        target.verification_message = "We could not start the check. Try again shortly."
         db.commit()
         raise QueueDown from error

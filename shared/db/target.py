@@ -1,18 +1,21 @@
 """What can be assessed. One Asset holds one or more targets, grouped by component.
 
-While Assets still carry their own address, each has a primary target with the
-same id, kept in step here. Nothing reads it for a decision yet.
+Today each Asset has one, its primary target, which shares the Asset's id.
 """
 
 import uuid
+from datetime import datetime
 from enum import StrEnum
-from typing import Any
 
-from sqlalchemy import Connection, ForeignKey, String, UniqueConstraint, event, func
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Mapped, Mapper, mapped_column
+from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint, false
+from sqlalchemy.orm import Mapped, mapped_column
 
-from shared.db.asset import Asset, AssetKind, _text_enum
+from shared.db.asset import (
+    CHECK_LIFETIME,
+    AssetKind,
+    VerificationStatus,
+    _text_enum,
+)
 from shared.db.base import Base
 
 
@@ -62,20 +65,30 @@ class Target(Base):
     platform: Mapped[str | None] = mapped_column(String(16))
     environment: Mapped[str | None] = mapped_column(String(12))
     exposure: Mapped[str | None] = mapped_column(String(10))
+    scan_types: Mapped[list[str]] = mapped_column(JSON)
+    # Ask providers whether found secrets work. Off unless someone turns it on.
+    verify_secrets: Mapped[bool] = mapped_column(default=False, server_default=false())
 
+    # Proof that the people here control the address.
+    verification_token: Mapped[str] = mapped_column(String(64))
+    verification_status: Mapped[VerificationStatus] = mapped_column(
+        _text_enum(VerificationStatus, "verification_status"),
+        default=VerificationStatus.UNVERIFIED,
+    )
+    verification_message: Mapped[str | None] = mapped_column(String(300))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The exact address that was proven. Verified only counts while it equals address.
+    verified_target: Mapped[str | None] = mapped_column(String(2048))
+    check_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    check_window_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checks_in_window: Mapped[int] = mapped_column(default=0)
 
-def _keep_primary_target(_: Mapper[Any], connection: Connection, asset: Asset) -> None:
-    values = {
-        "type": TYPE_OF_KIND[AssetKind(asset.kind)],
-        "address": asset.target,
-        "platform": asset.platform,
-        "environment": asset.environment,
-        "exposure": asset.exposure,
-    }
-    statement = insert(Target).values(id=asset.id, asset_id=asset.id, **values)
-    changes = {**values, "updated_at": func.now()}
-    connection.execute(statement.on_conflict_do_update(index_elements=["id"], set_=changes))
-
-
-event.listen(Asset, "after_insert", _keep_primary_target)
-event.listen(Asset, "after_update", _keep_primary_target)
+    def proof_state(self, now: datetime) -> VerificationStatus:
+        """The status to show and to act on. Anything that would run a test must use this."""
+        status = self.verification_status
+        if status is VerificationStatus.VERIFIED and self.verified_target != self.address:
+            return VerificationStatus.UNVERIFIED
+        started = self.check_requested_at
+        if status is VerificationStatus.CHECKING and started and now - started > CHECK_LIFETIME:
+            return VerificationStatus.FAILED
+        return status

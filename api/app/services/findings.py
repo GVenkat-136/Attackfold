@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.permissions import not_found, require, scope_access
 from app.schemas.findings import FindingEventView, StatusChange
-from shared.db import Asset, Finding, FindingEvent, User
+from shared.db import Asset, Finding, FindingEvent, Target, User
 
 READ_ONLY = "Your role in this Scope is read only."
 
@@ -18,10 +18,10 @@ def change_status(db: Session, user: User, change: StatusChange) -> None:
     """All of them change, or none do."""
     wanted = {item.id: item.revision for item in change.findings}
     # Findings from an Asset's old address are read only, so they are not looked up.
-    mine = (Finding.id.in_(wanted), Finding.target == Asset.target)
-    join = (Asset, Asset.id == Finding.asset_id)
+    mine = (Finding.id.in_(wanted), Finding.target == Target.address)
+    join = (Target, Target.id == Finding.target_id)
     scope_ids = db.scalars(
-        select(Asset.scope_id).join(Finding, Finding.asset_id == Asset.id).where(*mine)
+        select(Asset.scope_id).join(Finding, Finding.asset_id == Asset.id).join(*join).where(*mine)
     )
     # Permission first, so no one can hold locks on findings that are not theirs.
     for scope_id in set(scope_ids):

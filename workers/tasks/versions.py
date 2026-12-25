@@ -22,7 +22,8 @@ class Names(BaseModel):
 
 
 def execute(db: Session, asset_id: uuid.UUID) -> None:
-    listing = db.scalar(select(VersionList).where(VersionList.asset_id == asset_id))
+    # The job names the Asset, whose primary target has the same id.
+    listing = db.scalar(select(VersionList).where(VersionList.target_id == asset_id))
     if listing is None:
         return
     url = clone_url(listing.target)

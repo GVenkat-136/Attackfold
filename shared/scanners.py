@@ -33,9 +33,10 @@ def manifests() -> tuple[Manifest, ...]:
     )
 
 
-def scanners_for(kind: str, scan_types: list[str]) -> list[Manifest]:
+def scanners_for(target_type: str, scan_types: list[str]) -> list[Manifest]:
+    # A manifest's `asset_kinds` are the target types it can scan.
     return [
         manifest
         for manifest in manifests()
-        if kind in manifest.asset_kinds and set(manifest.scan_types) & set(scan_types)
+        if target_type in manifest.asset_kinds and set(manifest.scan_types) & set(scan_types)
     ]

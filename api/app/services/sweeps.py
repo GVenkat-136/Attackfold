@@ -25,6 +25,7 @@ from shared.db import (
     Sweep,
     SweepFinding,
     SweepStatus,
+    Target,
     User,
 )
 from shared.findings import FindingStatus, Severity
@@ -76,9 +77,10 @@ def _check_limits(db: Session, user_id: uuid.UUID, hub: Hub, now: datetime, want
 
 
 def check_scannable(asset: Asset) -> None:
-    if not scanners_for(asset.kind.value, asset.scan_types):
+    target = asset.primary
+    if not scanners_for(target.type.value, target.scan_types):
         raise CannotSweep("There is no scanner yet for the scan types of this Asset.")
-    if clone_url(asset.target) is None:
+    if clone_url(target.address) is None:
         raise CannotSweep("Only public GitHub, GitLab and Bitbucket repositories can be scanned.")
 
 
@@ -92,6 +94,7 @@ def start_sweeps(
 ) -> list[Sweep]:
     """One Sweep for each version asked for, or one for the default branch."""
     check_scannable(asset)
+    target = asset.primary
     if not all(map(valid_version, versions)):
         raise CannotSweep("That is not a branch or tag name.")
     wanted: list[str | None] = list(dict.fromkeys(versions)) or [None]
@@ -101,13 +104,14 @@ def start_sweeps(
         sweep = Sweep(
             asset_id=asset.id,
             requested_by=user_id,
-            target=asset.target,
+            target_id=target.id,
+            target=target.address,
             version=version,
-            verify_secrets=asset.verify_secrets,
+            verify_secrets=target.verify_secrets,
         )
         db.add(sweep)
         db.flush()
-        detail = {"asset_id": str(asset.id), "target": asset.target, "version": version or ""}
+        detail = {"asset_id": str(asset.id), "target": target.address, "version": version or ""}
         record(db, user_id, "sweep.requested", "sweep", sweep.id, detail)
         created.append(sweep)
     db.commit()
@@ -251,11 +255,12 @@ def _hub_query(
     db: Session, user_id: uuid.UUID, access: HubAccess
 ) -> Select[Finding, str, uuid.UUID, bool]:
     return (
-        select(Finding, Asset.name, Asset.scope_id, Finding.target == Asset.target)
+        select(Finding, Asset.name, Asset.scope_id, Finding.target == Target.address)
         .join(Asset, Asset.id == Finding.asset_id)
+        .join(Target, Target.id == Finding.target_id)
         .where(
             Asset.scope_id.in_(visible_scope_ids(db, user_id, access)),
-            Finding.target == Asset.target,
+            Finding.target == Target.address,
         )
     )
 
@@ -293,8 +298,9 @@ def findings_for(
     db: Session, ids: list[uuid.UUID], editable: set[uuid.UUID]
 ) -> list[FindingSummary]:
     query = (
-        select(Finding, Asset.name, Asset.scope_id, Finding.target == Asset.target)
+        select(Finding, Asset.name, Asset.scope_id, Finding.target == Target.address)
         .join(Asset, Asset.id == Finding.asset_id)
+        .join(Target, Target.id == Finding.target_id)
         .where(Finding.id.in_(ids))
     )
     return _findings(db, query, editable)
@@ -302,12 +308,13 @@ def findings_for(
 
 def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetail:
     query = (
-        select(Finding, Asset.name, Asset.scope_id, Finding.target == Asset.target)
+        select(Finding, Asset.name, Asset.scope_id, Finding.target == Target.address)
         .join(Asset, Asset.id == Finding.asset_id)
+        .join(Target, Target.id == Finding.target_id)
         .join(SweepFinding, SweepFinding.finding_id == Finding.id)
         .where(SweepFinding.sweep_id == sweep.id)
     )
-    asset = db.get_one(Asset, sweep.asset_id)
+    target = db.get_one(Target, sweep.target_id)
     known = {manifest.name: manifest for manifest in manifests()}
     runs = db.scalars(
         select(ScannerRun).where(ScannerRun.sweep_id == sweep.id).order_by(ScannerRun.scanner)
@@ -323,7 +330,7 @@ def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetai
     ]
     covered = {
         scan_type
-        for manifest in scanners_for(asset.kind.value, asset.scan_types)
+        for manifest in scanners_for(target.type.value, target.scan_types)
         for scan_type in manifest.scan_types
     }
     return SweepDetail(
@@ -332,7 +339,7 @@ def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetai
         can_run=access.can_manage_assets,
         scanners=states,
         checked_secrets=sweep.verify_secrets,
-        not_scanned=[ScanType(chosen) for chosen in asset.scan_types if chosen not in covered],
+        not_scanned=[ScanType(chosen) for chosen in target.scan_types if chosen not in covered],
         has_sbom=any(run.sbom is not None for run in runs),
         findings=_findings(db, query, {access.scope.id} if access.can_manage_assets else set()),
     )

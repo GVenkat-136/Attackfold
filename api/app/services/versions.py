@@ -16,8 +16,9 @@ LISTINGS_PER_DAY = 100
 
 
 def describe(db: Session, asset: Asset) -> Versions:
-    listing = db.scalar(select(VersionList).where(VersionList.asset_id == asset.id))
-    if listing is None or listing.target != asset.target:
+    target = asset.primary
+    listing = db.scalar(select(VersionList).where(VersionList.target_id == target.id))
+    if listing is None or listing.target != target.address:
         return Versions(branches=[], tags=[], listed_at=None, is_listing=False, error=None)
     waiting = listing.listed_at is None or listing.listed_at < listing.requested_at
     stuck = waiting and datetime.now(UTC) - listing.requested_at > LISTING_LIFETIME
@@ -35,8 +36,10 @@ def request(db: Session, user_id: uuid.UUID, asset: Asset, queue: TaskQueue) -> 
     check_scannable(asset)
     # The Asset lock stops two requests from both starting one.
     db.get(Asset, asset.id, with_for_update=True)
+    db.refresh(asset.primary)  # The address may have changed since it was loaded.
     now = datetime.now(UTC)
-    listing = db.scalar(select(VersionList).where(VersionList.asset_id == asset.id))
+    target = asset.primary
+    listing = db.scalar(select(VersionList).where(VersionList.target_id == target.id))
     if listing and now - listing.requested_at < timedelta(seconds=SECONDS_BETWEEN):
         raise LimitReached("Wait a moment before loading the list again.")
     today = db.scalar(
@@ -49,12 +52,14 @@ def request(db: Session, user_id: uuid.UUID, asset: Asset, queue: TaskQueue) -> 
     if (today or 0) >= LISTINGS_PER_DAY:
         raise LimitReached("You have loaded this list too many times today.")
     if listing is None:
-        listing = VersionList(asset_id=asset.id, target=asset.target, requested_at=now)
+        listing = VersionList(
+            asset_id=asset.id, target_id=target.id, target=target.address, requested_at=now
+        )
         db.add(listing)
-    if listing.target != asset.target:
+    if listing.target != target.address:
         listing.branches, listing.tags = [], []
-    listing.target, listing.requested_at, listing.error = asset.target, now, None
-    record(db, user_id, "versions.requested", "asset", asset.id, {"target": asset.target})
+    listing.target, listing.requested_at, listing.error = target.address, now, None
+    record(db, user_id, "versions.requested", "asset", asset.id, {"target": target.address})
     db.commit()
     try:
         queue.send(VERSIONS_TASK_NAME, [str(asset.id)])

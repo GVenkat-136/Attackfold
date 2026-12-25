@@ -7,7 +7,7 @@ category's kind of target, so adding a scanner is what turns it on.
 from dataclasses import dataclass
 from enum import StrEnum
 
-from shared.db import CATEGORY_OF_KIND, AssetKind, Category, ScanType
+from shared.db import CATEGORY_OF_KIND, TYPE_OF_KIND, AssetKind, Category, ScanType
 from shared.scanners import scanners_for
 
 
@@ -69,4 +69,5 @@ KIND_OF_CATEGORY: dict[Category, AssetKind] = {
 def is_available(category: Category, assessment: Assessment) -> bool:
     if assessment.scan_type is None:
         return False
-    return bool(scanners_for(KIND_OF_CATEGORY[category].value, [assessment.scan_type.value]))
+    target_type = TYPE_OF_KIND[KIND_OF_CATEGORY[category]]
+    return bool(scanners_for(target_type.value, [assessment.scan_type.value]))

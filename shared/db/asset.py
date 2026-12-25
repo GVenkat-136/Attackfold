@@ -1,12 +1,16 @@
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint, false
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.db.base import Base
+from shared.db.legacy import LegacyAssetColumns
+
+if TYPE_CHECKING:
+    from shared.db.target import Target
 
 # A check that has not answered by now never will.
 CHECK_LIFETIME = timedelta(minutes=3)
@@ -90,7 +94,9 @@ def _category_of_new_asset(context: Any) -> Category:
     return CATEGORY_OF_KIND[context.get_current_parameters()["kind"]]
 
 
-class Asset(Base):
+class Asset(LegacyAssetColumns, Base):
+    """One system. Where it is and how it is assessed belongs to its targets."""
+
     __tablename__ = "assets"
     __table_args__ = (UniqueConstraint("scope_id", "name"),)
 
@@ -100,36 +106,10 @@ class Asset(Base):
     category: Mapped[Category] = mapped_column(
         _text_enum(Category, "category"), default=_category_of_new_asset
     )
-    # A URL, a package id or a cloud account id, depending on the kind. Never a credential.
-    target: Mapped[str] = mapped_column(String(2048))
-    # "ios" or "android" for mobile apps, the cloud provider for cloud accounts.
-    platform: Mapped[str | None] = mapped_column(String(16))
-    # Not set for repositories, where branches and tags already tell versions apart.
-    environment: Mapped[str | None] = mapped_column(String(12))
-    exposure: Mapped[str | None] = mapped_column(String(10))
-    scan_types: Mapped[list[str]] = mapped_column(JSON)
-    # Ask providers whether found secrets work. Off unless someone turns it on.
-    verify_secrets: Mapped[bool] = mapped_column(default=False, server_default=false())
-
-    verification_token: Mapped[str] = mapped_column(String(64))
-    verification_status: Mapped[VerificationStatus] = mapped_column(
-        _text_enum(VerificationStatus, "verification_status"),
-        default=VerificationStatus.UNVERIFIED,
+    # The target that shares the Asset's id. The database removes it with the Asset.
+    primary: Mapped["Target"] = relationship(
+        primaryjoin="and_(Asset.id == foreign(Target.asset_id), Asset.id == foreign(Target.id))",
+        uselist=False,
+        lazy="selectin",
+        passive_deletes="all",
     )
-    verification_message: Mapped[str | None] = mapped_column(String(300))
-    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The exact target that was proven. Verified only counts while it equals target.
-    verified_target: Mapped[str | None] = mapped_column(String(2048))
-    check_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    check_window_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    checks_in_window: Mapped[int] = mapped_column(default=0)
-
-    def proof_state(self, now: datetime) -> VerificationStatus:
-        """The status to show and to act on. Anything that would run a test must use this."""
-        status = self.verification_status
-        if status is VerificationStatus.VERIFIED and self.verified_target != self.target:
-            return VerificationStatus.UNVERIFIED
-        started = self.check_requested_at
-        if status is VerificationStatus.CHECKING and started and now - started > CHECK_LIFETIME:
-            return VerificationStatus.FAILED
-        return status

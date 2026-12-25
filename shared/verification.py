@@ -2,13 +2,13 @@
 
 from urllib.parse import urlsplit
 
-from shared.db import AssetKind
+from shared.db import TargetType
 
 TASK_NAME = "workers.tasks.verification.verify_asset"
 DNS_PREFIX = "_attackfold"
 FILE_PATH = "/.well-known/attackfold-verification.txt"
-# Kinds that are actively tested, so ownership must be proven first.
-NEEDS_PROOF = frozenset({AssetKind.WEB_APP, AssetKind.API, AssetKind.AI_MODEL})
+# Targets that are actively tested, so ownership must be proven first.
+NEEDS_PROOF = frozenset({TargetType.WEB, TargetType.API, TargetType.AI_ENDPOINT})
 
 
 def host_of(target: str) -> str:

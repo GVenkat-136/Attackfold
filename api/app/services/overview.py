@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.permissions import HubAccess
 from app.schemas.overview import ActivityEntry, HubAsset, OpenCounts
 from app.services.sweeps import visible_scope_ids
-from shared.db import Asset, AuditLog, Finding, FindingEvent, Role, Scope, Sweep, User
+from shared.db import Asset, AuditLog, Finding, FindingEvent, Role, Scope, Sweep, Target, User
 from shared.sweeps import sweep_state
 
 LIMIT = 100
@@ -50,8 +50,9 @@ def hub_assets(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[HubAs
         for sweep in db.scalars(
             select(Sweep)
             .join(Asset, Asset.id == Sweep.asset_id)
+            .join(Target, Target.id == Sweep.target_id)
             # A Sweep of an old address says nothing about the current one.
-            .where(Sweep.asset_id.in_(ids), Sweep.target == Asset.target)
+            .where(Sweep.asset_id.in_(ids), Sweep.target == Target.address)
             .ext(distinct_on(Sweep.asset_id))
             .order_by(Sweep.asset_id, Sweep.created_at.desc())
         )
@@ -60,7 +61,8 @@ def hub_assets(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[HubAs
     for asset_id, severity, number in db.execute(
         select(Finding.asset_id, Finding.severity, func.count())
         .join(Asset, Asset.id == Finding.asset_id)
-        .where(Asset.id.in_(ids), Finding.target == Asset.target, Finding.status == "open")
+        .join(Target, Target.id == Finding.target_id)
+        .where(Asset.id.in_(ids), Finding.target == Target.address, Finding.status == "open")
         .group_by(Finding.asset_id, Finding.severity)
     ):
         counts.setdefault(asset_id, {})[severity] = number
@@ -73,8 +75,8 @@ def hub_assets(db: Session, user_id: uuid.UUID, access: HubAccess) -> list[HubAs
                 id=asset.id,
                 name=asset.name,
                 kind=asset.kind,
-                environment=asset.environment,
-                exposure=asset.exposure,
+                environment=asset.primary.environment,
+                exposure=asset.primary.exposure,
                 scope_id=asset.scope_id,
                 scope_name=scope_name,
                 last_sweep_id=sweep.id if sweep else None,

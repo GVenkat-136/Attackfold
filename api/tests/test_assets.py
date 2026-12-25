@@ -14,7 +14,7 @@ from app.core.settings import ApiSettings
 from app.main import app
 from app.schemas.assets import AssetUpdate
 from app.services.assets import update_asset
-from shared.db import Asset, AuditLog, Hub, VerificationMethod, VerificationStatus
+from shared.db import Asset, AuditLog, Hub, Target, VerificationMethod, VerificationStatus
 from test_hubs_and_scopes import HUBS, SCOPES, World
 from workers.tasks import verification
 
@@ -166,7 +166,7 @@ def test_checks_are_queued_and_spaced_out(world: World, queue: FakeQueue) -> Non
     assert queue.sent[0][1][2:4] == ["file", "https://shop.example.com/app"]
     assert call(world, "POST", path, {"method": "file"}).status_code == 429
     world.db.execute(
-        update(Asset).values(
+        update(Target).values(
             check_requested_at=datetime.now(UTC) - timedelta(minutes=1), checks_in_window=20
         )
     )
@@ -184,16 +184,16 @@ def test_a_broken_queue_is_reported(world: World, queue: FakeQueue) -> None:
 
 def start_check(world: World, asset: str) -> datetime:
     """Asks for a check through the API, past the wait between checks."""
-    world.db.execute(update(Asset).values(check_requested_at=None))
+    world.db.execute(update(Target).values(check_requested_at=None))
     world.db.commit()
     assert call(world, "POST", f"{ASSETS}/{asset}/verification", {"method": "dns"}).is_success
     world.db.expire_all()
-    requested = world.db.get_one(Asset, uuid.UUID(asset)).check_requested_at
+    requested = world.db.get_one(Target, uuid.UUID(asset)).check_requested_at
     assert requested is not None
     return requested
 
 
-def run_check(world: World, asset: str, target: str, requested: datetime) -> Asset:
+def run_check(world: World, asset: str, target: str, requested: datetime) -> Target:
     with Session(world.db.get_bind()) as worker_db:
         verification.run_verification(
             worker_db,
@@ -204,7 +204,7 @@ def run_check(world: World, asset: str, target: str, requested: datetime) -> Ass
             requested,
         )
     world.db.expire_all()
-    return world.db.get_one(Asset, uuid.UUID(asset))
+    return world.db.get_one(Target, uuid.UUID(asset))
 
 
 def test_the_worker_records_the_result_and_a_new_target_needs_new_proof(
@@ -247,19 +247,20 @@ def test_an_older_check_cannot_overwrite_a_newer_one(
 def test_an_edit_reads_the_latest_row_so_no_proof_moves_to_a_new_target(world: World) -> None:
     asset_id = add(world).json()["id"]
     stale = world.db.get_one(Asset, uuid.UUID(asset_id))
-    assert stale.verification_status is VerificationStatus.UNVERIFIED
+    assert stale.primary.verification_status is VerificationStatus.UNVERIFIED
     # A check succeeds after the edit has already loaded the Asset.
     with Session(world.db.get_bind()) as other:
         other.execute(
-            update(Asset).values(
-                verification_status=VerificationStatus.VERIFIED, verified_target=stale.target
+            update(Target).values(
+                verification_status=VerificationStatus.VERIFIED,
+                verified_target=stale.primary.address,
             )
         )
         other.commit()
     body = AssetUpdate(name="Site", target="https://victim.example.com", scan_types=["dynamic"])
     update_asset(world.db, world.id("owner"), stale, body)
     world.db.expire_all()
-    saved = world.db.get_one(Asset, uuid.UUID(asset_id))
+    saved = world.db.get_one(Target, uuid.UUID(asset_id))
     assert saved.proof_state(datetime.now(UTC)) is VerificationStatus.UNVERIFIED
     assert saved.verification_status is VerificationStatus.UNVERIFIED
 
@@ -267,7 +268,7 @@ def test_an_edit_reads_the_latest_row_so_no_proof_moves_to_a_new_target(world: W
 def test_proof_counts_only_for_the_target_that_was_proven(world: World) -> None:
     add(world)
     world.db.execute(
-        update(Asset).values(
+        update(Target).values(
             verification_status=VerificationStatus.VERIFIED,
             verified_target="https://elsewhere.example.com",
         )
@@ -281,7 +282,7 @@ def test_a_check_that_never_answers_ends_as_failed(world: World) -> None:
     asset = add(world).json()["id"]
     start_check(world, asset)
     world.db.execute(
-        update(Asset).values(check_requested_at=datetime.now(UTC) - timedelta(hours=1))
+        update(Target).values(check_requested_at=datetime.now(UTC) - timedelta(hours=1))
     )
     world.db.commit()
     proof = call(world, "GET", f"{ASSETS}/{asset}").json()["proof"]

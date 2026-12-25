@@ -16,14 +16,13 @@ from shared.db.hub import Hub, HubMember, Plan, Role
 from shared.db.scope import Compliance, Criticality, DataType, Lifecycle, Scope, ScopeMember
 from shared.db.session import LoginSession
 from shared.db.sweep import Finding, FindingEvent, ScannerRun, Sweep, SweepFinding, SweepStatus
-
-# Importing this also keeps each Asset's primary target in step.
-from shared.db.target import Component, Target, TargetType
+from shared.db.target import TYPE_OF_KIND, Component, Target, TargetType
 from shared.db.user import Identity, User
 from shared.db.versions import VersionList
 
 __all__ = [
     "CATEGORY_OF_KIND",
+    "TYPE_OF_KIND",
     "Asset",
     "AssetKind",
     "AuditLog",

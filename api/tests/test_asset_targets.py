@@ -1,9 +1,12 @@
 """Migration 0014 keeps what was there, and new Assets get their primary target."""
 
 import uuid
+from datetime import UTC, datetime
 
+import pytest
 from alembic import command
-from sqlalchemy import Engine, func, inspect, select
+from sqlalchemy import Engine, delete, func, inspect, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from conftest import alembic_config
@@ -17,6 +20,7 @@ from shared.db import (
     Sweep,
     Target,
     TargetType,
+    VerificationStatus,
 )
 from test_assets import FakeQueue, call, queue, world  # noqa: F401 - the fixtures
 from test_hubs_and_scopes import SCOPES, World
@@ -34,7 +38,7 @@ def test_a_new_asset_has_a_category_and_a_primary_target(world: World) -> None: 
     asset = world.db.get_one(Asset, asset_id)
     target = world.db.get_one(Target, asset_id)
     assert asset.category is Category.CODE_PROJECT
-    assert (target.type, target.address) == (TargetType.REPOSITORY, asset.target)
+    assert (target.type, target.address) == (TargetType.REPOSITORY, "https://github.com/acme/shop")
 
 
 def test_adding_an_asset_starts_no_scan(
@@ -46,7 +50,7 @@ def test_adding_an_asset_starts_no_scan(
     assert world.db.scalar(select(func.count(Sweep.id))) == 0
 
 
-def test_the_primary_target_follows_the_asset(world: World) -> None:  # noqa: F811
+def test_an_edit_changes_the_primary_target(world: World) -> None:  # noqa: F811
     asset_id = add_asset(world)
     changes = {"name": "Renamed", "target": "https://github.com/acme/other", "scan_types": ["code"]}
     assert call(world, "PATCH", f"/api/v1/assets/{asset_id}", changes).status_code == 200
@@ -83,6 +87,7 @@ def test_migrating_existing_data_keeps_it_and_links_it(
     world.db.add(
         Finding(
             asset_id=uuid.UUID(ids["repository"]),
+            target_id=uuid.UUID(ids["repository"]),
             target="https://github.com/acme/old-address",
             scanner="secrets-gitleaks",
             rule_id="r", title="t", severity="high", path="a", line=1, evidence="e",
@@ -90,7 +95,12 @@ def test_migrating_existing_data_keeps_it_and_links_it(
             fingerprint="f" * 64,
         )
     )  # fmt: skip
+    # A proven address must still be proven after the move there and back.
+    proven = world.db.get_one(Target, uuid.UUID(ids["web_app"]))
+    proven.verification_status = VerificationStatus.VERIFIED
+    proven.verified_target = proven.address
     world.db.commit()
+    token = proven.verification_token
     before = {name: _count(world.db, name) for name in ("assets", "sweeps", "findings")}
     world.db.close()
     engine.dispose()
@@ -108,7 +118,13 @@ def test_migrating_existing_data_keeps_it_and_links_it(
             target = db.get_one(Target, asset.id)
             assert asset.kind is AssetKind(kind)
             assert (asset.category, target.type) == (category, target_type)
-            assert (target.address, target.environment) == (asset.target, asset.environment)
+            assert asset.primary is target
+        web = db.get_one(Target, uuid.UUID(ids["web_app"]))
+        assert (web.address, web.environment) == ("https://shop.example.com", "production")
+        assert web.proof_state(datetime.now(UTC)) is VerificationStatus.VERIFIED
+        assert (web.verification_token, web.scan_types) == (token, ["dynamic"])
+        cloud = db.get_one(Target, uuid.UUID(ids["cloud_account"]))
+        assert (cloud.address, cloud.platform) == ("123456789012", "aws")
         repository = uuid.UUID(ids["repository"])
         assert db.scalars(select(Sweep.target_id)).one() == repository
         finding = db.scalars(select(Finding)).one()
@@ -116,6 +132,15 @@ def test_migrating_existing_data_keeps_it_and_links_it(
         assert finding.target == "https://github.com/acme/old-address"
         for plan in db.scalars(select(Plan)):
             assert plan.limits["targets_per_asset"] == 5
+
+
+def test_a_target_with_history_cannot_be_removed_on_its_own(world: World) -> None:  # noqa: F811
+    asset_id = add_asset(world)
+    assert start(world, asset_id).status_code == 201
+    with pytest.raises(IntegrityError):
+        world.db.execute(delete(Target).where(Target.id == uuid.UUID(asset_id)))
+    world.db.rollback()
+    assert call(world, "DELETE", f"/api/v1/assets/{asset_id}").status_code in (204, 409)
 
 
 def _count(db: Session, table: str) -> int:

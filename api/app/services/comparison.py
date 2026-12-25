@@ -32,7 +32,7 @@ def _scanners(db: Session, sweep: Sweep) -> tuple[set[str], set[str]]:
 def compare(db: Session, base: Sweep, head: Sweep, editable: set[uuid.UUID]) -> Comparison:
     if base.status is not SweepStatus.FINISHED or head.status is not SweepStatus.FINISHED:
         raise CannotCompare("Only finished Sweeps can be compared.")
-    if base.target != head.target:
+    if (base.target_id, base.target) != (head.target_id, head.target):
         raise CannotCompare("These Sweeps scanned different repository addresses.")
     before, after = _seen(db, base), _seen(db, head)
     base_done, base_cut = _scanners(db, base)

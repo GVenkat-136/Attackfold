@@ -18,6 +18,7 @@ from shared.db import (
     Sweep,
     SweepFinding,
     SweepStatus,
+    Target,
 )
 from shared.findings import FindingData, FindingStatus, ProofStatus, ScannerResult
 from shared.scanners import Manifest, scanners_for
@@ -88,7 +89,7 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
         # Locked, so a status someone is setting right now is not overwritten.
         for finding in db.scalars(
             select(Finding)
-            .where(Finding.asset_id == sweep.asset_id, Finding.target == sweep.target)
+            .where(Finding.target_id == sweep.target_id, Finding.target == sweep.target)
             .order_by(Finding.id)
             .with_for_update()
             .execution_options(populate_existing=True)
@@ -104,6 +105,7 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
         if finding is None:
             finding = Finding(
                 asset_id=sweep.asset_id,
+                target_id=sweep.target_id,
                 target=sweep.target,
                 scanner=scanner,
                 commit_sha=data.commit,
@@ -212,8 +214,9 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
     if sweep is None:
         return
     asset = db.get_one(Asset, sweep.asset_id)
+    target = db.get_one(Target, sweep.target_id)
     url = clone_url(sweep.target)
-    manifests = scanners_for(asset.kind.value, asset.scan_types)
+    manifests = scanners_for(target.type.value, target.scan_types)
     run_id = sweep.id.hex[:16]
     try:
         if url is None or not manifests:

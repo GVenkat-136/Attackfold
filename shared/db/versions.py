@@ -13,12 +13,10 @@ class VersionList(Base):
     __tablename__ = "version_lists"
 
     asset_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("assets.id", ondelete="CASCADE"), unique=True
+        ForeignKey("assets.id", ondelete="CASCADE"), index=True
     )
-    target_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("targets.id", ondelete="SET NULL"),
-        index=True,
-        default=lambda context: context.get_current_parameters()["asset_id"],
+    target_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("targets.id", ondelete="CASCADE"), unique=True
     )
     target: Mapped[str] = mapped_column(String(2048))
     requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
