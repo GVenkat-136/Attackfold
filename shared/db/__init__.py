@@ -1,6 +1,7 @@
 from shared.db.asset import (
     Asset,
     AssetKind,
+    Category,
     Environment,
     Exposure,
     ScanType,
@@ -14,6 +15,9 @@ from shared.db.hub import Hub, HubMember, Plan, Role
 from shared.db.scope import Compliance, Criticality, DataType, Lifecycle, Scope, ScopeMember
 from shared.db.session import LoginSession
 from shared.db.sweep import Finding, FindingEvent, ScannerRun, Sweep, SweepFinding, SweepStatus
+
+# Importing this also keeps each Asset's primary target in step.
+from shared.db.target import Component, Target, TargetType
 from shared.db.user import Identity, User
 from shared.db.versions import VersionList
 
@@ -22,7 +26,9 @@ __all__ = [
     "AssetKind",
     "AuditLog",
     "Base",
+    "Category",
     "Compliance",
+    "Component",
     "Criticality",
     "DataType",
     "Environment",
@@ -45,6 +51,8 @@ __all__ = [
     "Sweep",
     "SweepFinding",
     "SweepStatus",
+    "Target",
+    "TargetType",
     "User",
     "VerificationMethod",
     "VerificationStatus",

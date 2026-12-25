@@ -9,6 +9,18 @@ from sqlalchemy.orm import Mapped, mapped_column
 from shared.db.base import Base
 
 
+def _primary_target(context: Any) -> uuid.UUID:
+    """An Asset's primary target shares its id."""
+    asset_id: uuid.UUID = context.get_current_parameters()["asset_id"]
+    return asset_id
+
+
+def _target_link() -> Mapped[uuid.UUID | None]:
+    return mapped_column(
+        ForeignKey("targets.id", ondelete="SET NULL"), index=True, default=_primary_target
+    )
+
+
 class SweepStatus(StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
@@ -35,6 +47,7 @@ class Sweep(Base):
     )
     requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
     status: Mapped[SweepStatus] = mapped_column(_status_type(), default=SweepStatus.QUEUED)
+    target_id: Mapped[uuid.UUID | None] = _target_link()
     # The address as it was when the Sweep was requested.
     target: Mapped[str] = mapped_column(String(2048))
     # Copied from the Asset when the Sweep was requested.
@@ -68,6 +81,7 @@ class Finding(Base):
     __table_args__ = (UniqueConstraint("asset_id", "target", "fingerprint"),)
 
     asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"))
+    target_id: Mapped[uuid.UUID | None] = _target_link()
     # The address it was found at. Findings from an old address are not shown.
     target: Mapped[str] = mapped_column(String(2048))
     scanner: Mapped[str] = mapped_column(String(50))

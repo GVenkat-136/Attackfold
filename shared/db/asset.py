@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
@@ -18,6 +19,25 @@ class AssetKind(StrEnum):
     MOBILE_APP = "mobile_app"
     CLOUD_ACCOUNT = "cloud_account"
     AI_MODEL = "ai_model"
+
+
+class Category(StrEnum):
+    WEB_APPLICATION = "web_application"
+    API = "api"
+    MOBILE_APPLICATION = "mobile_application"
+    INFRASTRUCTURE = "infrastructure"
+    AI_APPLICATION = "ai_application"
+    CODE_PROJECT = "code_project"
+
+
+CATEGORY_OF_KIND = {
+    AssetKind.REPOSITORY: Category.CODE_PROJECT,
+    AssetKind.WEB_APP: Category.WEB_APPLICATION,
+    AssetKind.API: Category.API,
+    AssetKind.MOBILE_APP: Category.MOBILE_APPLICATION,
+    AssetKind.CLOUD_ACCOUNT: Category.INFRASTRUCTURE,
+    AssetKind.AI_MODEL: Category.AI_APPLICATION,
+}
 
 
 class Environment(StrEnum):
@@ -66,6 +86,10 @@ def _text_enum(enum: type[StrEnum], name: str) -> Enum:
     )
 
 
+def _category_of_new_asset(context: Any) -> Category:
+    return CATEGORY_OF_KIND[context.get_current_parameters()["kind"]]
+
+
 class Asset(Base):
     __tablename__ = "assets"
     __table_args__ = (UniqueConstraint("scope_id", "name"),)
@@ -73,6 +97,9 @@ class Asset(Base):
     scope_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scopes.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(100))
     kind: Mapped[AssetKind] = mapped_column(_text_enum(AssetKind, "kind"))
+    category: Mapped[Category] = mapped_column(
+        _text_enum(Category, "category"), default=_category_of_new_asset
+    )
     # A URL, a package id or a cloud account id, depending on the kind. Never a credential.
     target: Mapped[str] = mapped_column(String(2048))
     # "ios" or "android" for mobile apps, the cloud provider for cloud accounts.
