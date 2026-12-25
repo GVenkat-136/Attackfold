@@ -21,6 +21,10 @@ class ApiSettings(BaseSettings):
     session_secret: SecretStr | None = None
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
+    # The GitHub App. Its private key belongs to the workers only.
+    github_app_slug: str | None = None
+    github_client_id: str | None = None
+    github_client_secret: SecretStr | None = None
     token_encryption_key: SecretStr | None = None
     database_url: SecretStr | None = None
     redis_url: SecretStr = SecretStr("redis://127.0.0.1:4703/0")

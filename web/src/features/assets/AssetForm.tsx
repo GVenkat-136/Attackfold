@@ -13,6 +13,7 @@ import {
   SCAN_NAMES,
   TARGET_LABELS,
 } from "./assetOptions";
+import { RepositoryPicker } from "./RepositoryPicker";
 
 type Props = {
   initial?: AssetCreate;
@@ -20,6 +21,8 @@ type Props = {
   /** Returns an error sentence, or null when saved. */
   onSave: (asset: AssetCreate) => Promise<string | null>;
   onCancel: () => void;
+  /** Given when adding, to offer the Hub's connected repositories. */
+  scopeId?: string;
 };
 
 const EMPTY: AssetCreate = {
@@ -31,7 +34,7 @@ const EMPTY: AssetCreate = {
   verify_secrets: false,
 };
 
-export function AssetForm({ initial, action, onSave, onCancel }: Props) {
+export function AssetForm({ initial, action, onSave, onCancel, scopeId }: Props) {
   const [asset, setAsset] = useState<AssetCreate>(initial ?? EMPTY);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +65,13 @@ export function AssetForm({ initial, action, onSave, onCancel }: Props) {
             const kind = value as AssetKind;
             set({ kind, platform: null, scan_types: KIND_SCANS[kind] });
           }}
+        />
+      )}
+      {scopeId && asset.kind === "repository" && (
+        <RepositoryPicker
+          scopeId={scopeId}
+          value={asset.target}
+          onPick={(target, name) => set({ target, name: asset.name.trim() ? asset.name : name })}
         />
       )}
       <TextInput label="Asset Name" value={asset.name} onChange={(name) => set({ name })} />

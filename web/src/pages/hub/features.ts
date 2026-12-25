@@ -9,11 +9,6 @@ export const FEATURES = {
     summary: "The assistant is not available yet.",
     planned: ["Ask questions about your Scopes", "Answers limited to what you can access"],
   },
-  integrations: {
-    title: "Integrations",
-    summary: "No tools can be connected yet.",
-    planned: ["Git providers", "Slack and Jira", "Rules for which events to send"],
-  },
 } satisfies Record<string, { title: string; summary: string; planned: string[] }>;
 
 export type FeatureName = keyof typeof FEATURES;

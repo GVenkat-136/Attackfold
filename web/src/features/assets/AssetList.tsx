@@ -42,7 +42,7 @@ export function AssetList({ scopeId, canManage }: { scopeId: string; canManage: 
         </Heading>
         {canManage && list.length > 0 && !isAdding && addButton}
       </div>
-      {isAdding && <AssetForm action="Add Asset" onSave={create} onCancel={() => setAdding(false)} />}
+      {isAdding && <AssetForm action="Add Asset" scopeId={scopeId} onSave={create} onCancel={() => setAdding(false)} />}
       {list.length === 0 && !isAdding && (
         <EmptyState
           title="No Assets Yet"

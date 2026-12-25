@@ -1,6 +1,7 @@
 from shared.db.asset import Asset, AssetKind, ScanType, VerificationMethod, VerificationStatus
 from shared.db.audit import AuditLog
 from shared.db.base import Base
+from shared.db.github import GitHubConnection, GitHubState
 from shared.db.hub import Hub, HubMember, Plan, Role
 from shared.db.scope import Scope, ScopeMember
 from shared.db.session import LoginSession
@@ -14,6 +15,8 @@ __all__ = [
     "AuditLog",
     "Base",
     "Finding",
+    "GitHubConnection",
+    "GitHubState",
     "Hub",
     "HubMember",
     "Identity",

@@ -9,12 +9,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from shared.db import Asset, Finding, ScannerRun, Sweep, SweepFinding, SweepStatus
+from shared.db import Asset, Finding, ScannerRun, Scope, Sweep, SweepFinding, SweepStatus
 from shared.findings import FindingData, ProofStatus, ScannerResult
 from shared.scanners import Manifest, scanners_for
 from shared.sweeps import TASK_NAME, clone_url, sweep_state
 from workers.app import app
 from workers.database import get_engine
+from workers.integrations.github import token_for
 from workers.sandbox import docker
 from workers.tasks.merge import merge
 
@@ -170,7 +171,9 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
     try:
         if url is None or not manifests:
             raise docker.SandboxError("This Asset cannot be scanned yet.")
-        with docker.fetched_repository(run_id, url, sweep.version) as source:
+        hub_id = db.scalars(select(Scope.hub_id).where(Scope.id == asset.scope_id)).one()
+        token = token_for(db, hub_id, sweep.target)
+        with docker.fetched_repository(run_id, url, sweep.version, token) as source:
             sweep.commit_sha = source.commit
             _scan_all(db, sweep, manifests, source)
     except docker.SandboxError as error:

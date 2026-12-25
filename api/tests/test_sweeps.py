@@ -75,8 +75,10 @@ def sandbox(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     state: dict[str, object] = {"findings": [finding(1)], "error": None, "scans": 0}
 
     @contextmanager
-    def fetched(run_id: str, url: str, version: str | None = None) -> Iterator[docker.Source]:
-        state["url"], state["version"] = url, version
+    def fetched(
+        run_id: str, url: str, version: str | None = None, token: str | None = None
+    ) -> Iterator[docker.Source]:
+        state["url"], state["version"], state["token"] = url, version, token
         yield docker.Source("volume", "a" * 40)
 
     def scan(

@@ -13,6 +13,7 @@ import { AssetPage } from "./asset/AssetPage";
 import { FeaturePage } from "./hub/FeaturePage";
 import { FEATURES, type FeatureName } from "./hub/features";
 import { FindingsPage } from "./hub/FindingsPage";
+import { IntegrationsPage } from "./hub/IntegrationsPage";
 import { SweepsPage } from "./hub/SweepsPage";
 import { SweepPage } from "./sweep/SweepPage";
 import { HubPage } from "./hub/HubPage";
@@ -44,6 +45,7 @@ export function SignedInRoutes({ initial }: { initial: MeResponse }) {
             <Route path="hubs/:hubId" element={<HubPage />} />
             <Route path="hubs/:hubId/members" element={<MembersPage />} />
             <Route path="hubs/:hubId/plan" element={<PlanPage />} />
+            <Route path="hubs/:hubId/integrations" element={<IntegrationsPage />} />
             <Route path="hubs/:hubId/sweeps" element={<SweepsPage />} />
             <Route path="hubs/:hubId/findings" element={<FindingsPage />} />
             <Route path="sweeps/:sweepId" element={<SweepPage />} />

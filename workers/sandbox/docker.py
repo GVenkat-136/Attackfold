@@ -1,5 +1,6 @@
 """Runs a Sweep's containers. Each is new, limited, and removed afterwards."""
 
+import contextlib
 import json
 import subprocess
 import threading
@@ -20,7 +21,8 @@ LABEL = "attackfold.created"
 LEFT_OVER_SECONDS = 60 * 60
 
 FETCH_PROBLEMS = {
-    4: "We could not fetch the repository. Check that the address is right and it is public.",
+    4: "We could not fetch the repository. Check the address. A private repository must be "
+    "connected on the Integrations page.",
     5: "This repository is too large to scan yet.",
 }
 
@@ -91,14 +93,25 @@ def remove_left_overs() -> None:
                 remove(*removal, found)
 
 
-def _run(name: str, timeout: int, *args: str) -> tuple[int, bytes]:
+def _run(name: str, timeout: int, *args: str, stdin: bytes | None = None) -> tuple[int, bytes]:
     """Runs a container to its end, reading no more output than we accept."""
-    command = ["docker", "run", "--name", name, *_label(), *LIMITS, *args]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    # Input goes through a pipe, so it never shows in a command line or container settings.
+    interactive = [] if stdin is None else ["--interactive"]
+    command = ["docker", "run", "--name", name, *interactive, *_label(), *LIMITS, *args]
+    process = subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL if stdin is None else subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
     timer = threading.Timer(timeout, process.kill)
     timer.start()
     try:
         assert process.stdout is not None
+        if stdin is not None and process.stdin is not None:
+            with contextlib.suppress(BrokenPipeError):
+                process.stdin.write(stdin)
+                process.stdin.close()
         output = process.stdout.read(MAX_OUTPUT + 1)
         if len(output) > MAX_OUTPUT:
             process.kill()
@@ -136,11 +149,14 @@ def _only_route_to(run_id: str, hosts: list[str]) -> Iterator[str]:
         remove("network", "rm", network)
 
 
-def _fetch(run_id: str, network: str, mounts: list[str], *arguments: str) -> bytes:
+def _fetch(
+    run_id: str, network: str, mounts: list[str], token: str | None, *arguments: str
+) -> bytes:
     code, output = _run(
         f"af-fetch-{run_id}", FETCH_SECONDS,
         "--network", network, "--ulimit", "fsize=524288000", *mounts,
         FETCH_IMAGE, "timeout", str(FETCH_SECONDS), "python", "-I", "/app/fetch.py", *arguments,
+        stdin=(token or "").encode() + b"\n",
     )  # fmt: skip
     if code != 0:
         raise SandboxError(FETCH_PROBLEMS.get(code, FETCH_PROBLEMS[4]))
@@ -148,23 +164,25 @@ def _fetch(run_id: str, network: str, mounts: list[str], *arguments: str) -> byt
 
 
 @contextmanager
-def fetched_repository(run_id: str, url: str, version: str | None = None) -> Iterator[Source]:
+def fetched_repository(
+    run_id: str, url: str, version: str | None = None, token: str | None = None
+) -> Iterator[Source]:
     """Clones one branch or tag into a new volume, which is removed afterwards."""
     volume = f"af-src-{run_id}"
     try:
         _must("volume", "create", *_label(), volume)
         mounts = ["--mount", f"type=volume,source={volume},target=/src"]
         with _only_route_to(run_id, [urlsplit(url).netloc]) as network:
-            output = _fetch(run_id, network, mounts, "clone", url, version or "")
+            output = _fetch(run_id, network, mounts, token, "clone", url, version or "")
         yield Source(volume, json.loads(output)["commit"])
     finally:
         remove("volume", "rm", "--force", volume)
 
 
-def repository_versions(run_id: str, url: str) -> bytes:
+def repository_versions(run_id: str, url: str, token: str | None = None) -> bytes:
     """The branch and tag names, as JSON. Nothing is downloaded."""
     with _only_route_to(run_id, [urlsplit(url).netloc]) as network:
-        return _fetch(run_id, network, [], "versions", url)
+        return _fetch(run_id, network, [], token, "versions", url)
 
 
 def update_database(scanner: str, image: str) -> None:

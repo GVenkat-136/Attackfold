@@ -19,6 +19,7 @@ export const WORKSPACE: NavEntry[] = [
   { path: "", label: "Overview", icon: "overview" },
   { path: "members", label: "Members", icon: "members", ownerOnly: true },
   { path: "plan", label: "Plan and Usage", icon: "plan", ownerOnly: true },
+  { path: "integrations", label: "Integrations", icon: "integrations", ownerOnly: true },
 ];
 
 export const TESTING: NavEntry[] = [
@@ -30,7 +31,6 @@ export const TESTING: NavEntry[] = [
 export const IN_PROGRESS: NavEntry[] = [
   { path: "fixes", label: "Fix Pull Requests", icon: "fixes" },
   { path: "assistant", label: "Assistant", icon: "assistant" },
-  { path: "integrations", label: "Integrations", icon: "integrations", ownerOnly: true },
 ];
 
 /** Reached from the account menu at the bottom of the sidebar. */

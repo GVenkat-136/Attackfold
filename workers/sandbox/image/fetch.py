@@ -1,5 +1,6 @@
 """Clones one repository into /src and prints the commit it got."""
 
+import base64
 import json
 import os
 import socket
@@ -52,8 +53,16 @@ def list_versions(git: list[str], env: dict[str, str], url: str) -> int:
 
 def main() -> int:
     mode, url, version = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""
+    # A token for a private repository arrives on standard input, or an empty line.
+    token = sys.stdin.readline().strip()
     wait_for_proxy()
     env = {**os.environ, "HOME": "/tmp", "GIT_TERMINAL_PROMPT": "0"}
+    if token:
+        # Held in this process's environment only: not the address, so not the saved config.
+        basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        env["GIT_CONFIG_COUNT"] = "1"
+        env["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraHeader"
+        env["GIT_CONFIG_VALUE_0"] = f"Authorization: Basic {basic}"
     git = [
         "git",
         "-c", "protocol.allow=never",

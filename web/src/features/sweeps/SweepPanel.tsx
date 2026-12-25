@@ -69,8 +69,8 @@ export function SweepPanel({ assetId, canRun }: { assetId: string; canRun: boole
         )}
       </div>
       <Text as="p" color="secondary">
-        A Sweep checks one branch or tag with the scans selected on this Asset. Only public GitHub,
-        GitLab and Bitbucket repositories can be scanned so far.
+        A Sweep checks one branch or tag with the scans selected on this Asset. GitHub,
+        GitLab and Bitbucket repositories work. Private ones need a connected GitHub account.
       </Text>
       {canRun && <VersionPicker assetId={assetId} value={versions} onChange={setVersions} />}
       {error && <Banner status="error" role="alert" title={error} />}

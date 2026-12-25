@@ -18,6 +18,8 @@ class WorkerSettings(BaseSettings):
     )
 
     database_url: SecretStr | None = None
+    github_app_id: str | None = None
+    github_app_private_key_file: str | None = None
     redis_url: SecretStr = SecretStr("redis://127.0.0.1:4703/0")
 
 

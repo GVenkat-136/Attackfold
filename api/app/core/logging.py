@@ -1,6 +1,7 @@
 import logging
 
 CALLBACK_PATH = "/api/v1/auth/google/callback"
+GITHUB_CALLBACK_PATH = "/api/v1/integrations/github/callback"
 
 
 class HideCallbackQuery(logging.Filter):
@@ -8,8 +9,10 @@ class HideCallbackQuery(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        if isinstance(args, tuple) and len(args) == 5 and str(args[2]).startswith(CALLBACK_PATH):
-            record.args = (args[0], args[1], f"{CALLBACK_PATH}?[hidden]", args[3], args[4])
+        if isinstance(args, tuple) and len(args) == 5:
+            for path in (CALLBACK_PATH, GITHUB_CALLBACK_PATH):
+                if str(args[2]).startswith(path):
+                    record.args = (args[0], args[1], f"{path}?[hidden]", args[3], args[4])
         return True
 
 

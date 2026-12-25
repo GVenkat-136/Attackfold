@@ -21,6 +21,15 @@ from app.schemas.assets import (
 )
 from app.schemas.auth import MeResponse
 from app.schemas.common import NameRequest
+from app.schemas.github import (
+    AccountChoice,
+    Choice,
+    Connection,
+    ConnectRequest,
+    GitHubStatus,
+    Redirect,
+    RepositoryOption,
+)
 from app.schemas.hubs import HubDetail, PersonSummary
 from app.schemas.scopes import (
     ScopeDetail,
@@ -59,6 +68,13 @@ MODELS: list[type[BaseModel]] = [
     SweepRequest,
     Versions,
     Comparison,
+    ConnectRequest,
+    Redirect,
+    Connection,
+    GitHubStatus,
+    AccountChoice,
+    Choice,
+    RepositoryOption,
 ]
 OUTPUT = ROOT / "web" / "src" / "types" / "api.ts"
 SIMPLE = {"string": "string", "integer": "number", "number": "number", "boolean": "boolean"}
