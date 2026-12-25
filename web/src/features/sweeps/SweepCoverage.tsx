@@ -17,6 +17,9 @@ export function SweepCoverage({ sweep }: { sweep: SweepDetail }) {
           </Text>
         </Text>
       ))}
+      {!sweep.checked_secrets && sweep.scanners.some((s) => s.engine === "trufflehog") && (
+        <Text color="secondary">Found secrets were not checked with their providers.</Text>
+      )}
       {sweep.not_scanned.map((type) => (
         <Text key={type}>{SCAN_NAMES[type]}: Not scanned. No scanner is available yet.</Text>
       ))}

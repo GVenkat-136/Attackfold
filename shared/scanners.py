@@ -19,6 +19,10 @@ class Manifest(BaseModel):
     asset_kinds: list[str]
     # Keeps a downloaded database, refreshed by a separate container.
     updates_database: bool = False
+    # The scanner whose findings this one checks, so both report one issue once.
+    confirms: str | None = None
+    # Providers it may ask whether a secret works, when the Asset allows it.
+    verify_hosts: list[str] = []
 
 
 @lru_cache

@@ -73,6 +73,8 @@ class SweepDetail(SweepSummary):
     hub_id: uuid.UUID
     can_run: bool
     scanners: list[ScannerState]
+    # Whether found secrets were checked with their providers.
+    checked_secrets: bool
     # Selected on the Asset, with no scanner yet. These were not scanned.
     not_scanned: list[ScanType]
     has_sbom: bool

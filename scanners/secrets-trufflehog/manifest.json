@@ -1,0 +1,29 @@
+{
+  "name": "secrets-trufflehog",
+  "label": "Live secrets",
+  "engine": "trufflehog",
+  "engine_version": "3.101.0",
+  "license": "AGPL-3.0, run unmodified as a separate program",
+  "image": "attackfold/secrets-trufflehog:3.101.0",
+  "scan_types": ["secrets"],
+  "asset_kinds": ["repository"],
+  "confirms": "secrets-gitleaks",
+  "verify_hosts": [
+    "api.anthropic.com",
+    "api.digitalocean.com",
+    "api.github.com",
+    "api.mailgun.net",
+    "api.openai.com",
+    "api.sendgrid.com",
+    "api.stripe.com",
+    "gitlab.com",
+    "huggingface.co",
+    "oauth2.googleapis.com",
+    "registry.npmjs.org",
+    "slack.com",
+    "sts.amazonaws.com"
+  ],
+  "inputs": "A bare git repository mounted read only at /src, and whether to check secrets.",
+  "outputs": "Findings in the common format as JSON on standard output.",
+  "permissions": "No network, unless the Asset asks for live checks. Then only the hosts listed."
+}

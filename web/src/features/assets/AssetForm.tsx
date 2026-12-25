@@ -28,6 +28,7 @@ const EMPTY: AssetCreate = {
   target: "",
   platform: null,
   scan_types: KIND_SCANS.repository,
+  verify_secrets: false,
 };
 
 export function AssetForm({ initial, action, onSave, onCancel }: Props) {
@@ -87,6 +88,16 @@ export function AssetForm({ initial, action, onSave, onCancel }: Props) {
           <CheckboxListItem key={type} value={type} label={SCAN_NAMES[type]} />
         ))}
       </CheckboxList>
+      {asset.scan_types.includes("secrets") && (
+        <CheckboxList
+          label="Live Secret Checks"
+          description="Signs in to the provider with each found secret to see whether it still works. The provider may log it."
+          value={asset.verify_secrets ? ["verify"] : []}
+          onChange={(values) => set({ verify_secrets: values.length > 0 })}
+        >
+          <CheckboxListItem value="verify" label="Check Whether Found Secrets Still Work" />
+        </CheckboxList>
+      )}
       {error && <Banner status="error" role="alert" title={error} />}
       <div className="flex gap-3">
         <Button type="submit" label={action} variant="primary" isLoading={isSaving} />

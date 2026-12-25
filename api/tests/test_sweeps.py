@@ -79,7 +79,23 @@ def sandbox(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
         state["url"], state["version"] = url, version
         yield docker.Source("volume", "a" * 40)
 
-    def scan(run_id: str, image: str, source: docker.Source, database: str | None = None) -> bytes:
+    def scan(
+        run_id: str,
+        image: str,
+        source: docker.Source,
+        database: str | None = None,
+        verify_hosts: list[str] | None = None,
+    ) -> bytes:
+        if "trufflehog" in image:
+            state["verify_hosts"] = verify_hosts
+            if state["error"]:
+                raise docker.SandboxError(str(state["error"]))
+            output = {
+                "engine": "trufflehog",
+                "engine_version": "3.101.0",
+                "findings": state.get("checked", []),
+            }
+            return json.dumps({"output": output, "raw": []}).encode()
         state["scans"] = int(str(state["scans"])) + 1
         if database:
             output = {
@@ -185,6 +201,7 @@ def test_results_that_do_not_fit_the_format_are_refused(
     world: World, sandbox: dict[str, object]
 ) -> None:
     sandbox["findings"] = [finding(1, severity="urgent")]
+    sandbox["checked"] = sandbox["findings"]
     done = run(world, start(world, add_asset(world)).json()[0]["id"])
     assert done["status"] == "failed" and done["findings"] == []
 
@@ -223,7 +240,7 @@ def test_sweeps_at_once_and_per_day_are_limited(world: World) -> None:
 
 def test_a_sweep_that_never_ends_is_shown_as_failed(world: World) -> None:
     sweep = start(world, add_asset(world)).json()[0]["id"]
-    world.db.execute(update(Sweep).values(created_at=datetime.now(UTC) - timedelta(hours=1)))
+    world.db.execute(update(Sweep).values(created_at=datetime.now(UTC) - timedelta(hours=2)))
     world.db.commit()
     shown = world.client.get(f"/api/v1/sweeps/{sweep}").json()
     assert shown["status"] == "failed" and shown["message"]
@@ -251,7 +268,7 @@ def test_a_long_wait_does_not_count_against_a_running_sweep(world: World) -> Non
     now = datetime.now(UTC)
     world.db.execute(
         update(Sweep).values(
-            status=SweepStatus.RUNNING, created_at=now - timedelta(hours=1), started_at=now
+            status=SweepStatus.RUNNING, created_at=now - timedelta(hours=2), started_at=now
         )
     )
     world.db.commit()
@@ -259,7 +276,7 @@ def test_a_long_wait_does_not_count_against_a_running_sweep(world: World) -> Non
 
 
 def test_sweeps_wait_in_their_own_queue() -> None:
-    assert route("workers.tasks.sweeps.run_sweep") == {"queue": "heavy", "expires": 1800}
+    assert route("workers.tasks.sweeps.run_sweep") == {"queue": "heavy", "expires": 3600}
     assert route("workers.tasks.verification.verify_asset")["queue"] == "fast"
 
 
@@ -269,7 +286,7 @@ def test_dependencies_add_findings_an_sbom_and_say_what_was_not_scanned(
     sandbox["dependencies"] = [finding(9, cve="CVE-2021-23337", cvss=7.2, line=0, commit=None)]
     asset = add_asset(world, scan_types=["secrets", "dependencies", "code"])
     done = run(world, start(world, asset).json()[0]["id"])
-    assert [s["engine"] for s in done["scanners"]] == ["trivy", "gitleaks"]  # type: ignore[attr-defined]
+    assert [s["engine"] for s in done["scanners"]] == ["trivy", "gitleaks", "trufflehog"]  # type: ignore[attr-defined]
     assert done["not_scanned"] == ["code"] and done["has_sbom"]
     assert {f["cve"] for f in done["findings"]} == {None, "CVE-2021-23337"}  # type: ignore[attr-defined]
     download = world.client.get(f"/api/v1/sweeps/{done['id']}/sbom")
@@ -278,3 +295,46 @@ def test_dependencies_add_findings_an_sbom_and_say_what_was_not_scanned(
     for person, status in (("auditor", 200), ("bystander", 403), ("outsider", 404)):
         world.act_as(person)
         assert world.client.get(f"/api/v1/sweeps/{done['id']}/sbom").status_code == status
+
+
+def checked(number: int, status: str, was_checked: bool = True) -> dict[str, object]:
+    return finding(
+        number,
+        rule_id="trufflehog:Github",
+        proof_status=status,
+        proof_reason=f"Checked: {status}.",
+        checked=was_checked,
+        fingerprint=f"{number + 500:064d}",
+    )
+
+
+def test_a_live_secret_confirms_the_same_finding_and_only_when_asked(
+    world: World, sandbox: dict[str, object]
+) -> None:
+    asset = add_asset(world)
+    run(world, start(world, asset).json()[0]["id"])
+    assert sandbox["verify_hosts"] is None
+
+    edit = {**REPO, "verify_secrets": True}
+    edit.pop("kind")
+    assert call(world, "PATCH", f"/api/v1/assets/{asset}", edit).status_code == 200
+    sandbox["checked"] = [checked(1, "confirmed")]
+    done = run(world, start(world, asset).json()[0]["id"])
+    assert "api.github.com" in sandbox["verify_hosts"]  # type: ignore[operator]
+    assert len(done["findings"]) == 1  # type: ignore[arg-type]
+    only = done["findings"][0]  # type: ignore[index]
+    assert (only["rule_id"], only["proof_status"]) == ("github-pat", "confirmed")
+
+    # A later Sweep that could not check does not undo it. A real answer does.
+    sandbox["checked"] = [checked(1, "unconfirmed", was_checked=False)]
+    done = run(world, start(world, asset).json()[0]["id"])
+    assert done["findings"][0]["proof_status"] == "confirmed"  # type: ignore[index]
+    sandbox["checked"] = [checked(1, "unconfirmed")]
+    done = run(world, start(world, asset).json()[0]["id"])
+    assert done["findings"][0]["proof_status"] == "unconfirmed"  # type: ignore[index]
+
+
+def test_a_secret_only_one_scanner_saw_is_kept(world: World, sandbox: dict[str, object]) -> None:
+    sandbox["checked"] = [checked(7, "unconfirmed")]
+    done = run(world, start(world, add_asset(world)).json()[0]["id"])
+    assert sorted(f["line"] for f in done["findings"]) == [1, 7]  # type: ignore[attr-defined]

@@ -37,6 +37,8 @@ class Sweep(Base):
     status: Mapped[SweepStatus] = mapped_column(_status_type(), default=SweepStatus.QUEUED)
     # The address as it was when the Sweep was requested.
     target: Mapped[str] = mapped_column(String(2048))
+    # Copied from the Asset when the Sweep was requested.
+    verify_secrets: Mapped[bool] = mapped_column(default=False, server_default=false())
     # The branch or tag asked for. Empty means the default branch.
     version: Mapped[str | None] = mapped_column(String(200))
     commit_sha: Mapped[str | None] = mapped_column(String(64))

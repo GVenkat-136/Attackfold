@@ -8,12 +8,13 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from shared.db import Asset, Finding, ScannerRun, Sweep, SweepFinding, SweepStatus
-from shared.findings import FindingData, ScannerResult
+from shared.findings import FindingData, ProofStatus, ScannerResult
 from shared.scanners import Manifest, scanners_for
 from shared.sweeps import TASK_NAME, clone_url, sweep_state
 from workers.app import app
 from workers.database import get_engine
 from workers.sandbox import docker
+from workers.tasks.merge import merge
 
 logger = logging.getLogger(__name__)
 ATTEMPTS = 2
@@ -48,7 +49,7 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
         if data.fingerprint in seen:
             continue
         seen.add(data.fingerprint)
-        values = data.model_dump(mode="python", exclude={"commit"})
+        values = data.model_dump(mode="python", exclude={"commit", "checked"})
         finding = known.get(data.fingerprint)
         if finding is None:
             finding = Finding(
@@ -60,13 +61,15 @@ def save_findings(db: Session, sweep: Sweep, scanner: str, findings: list[Findin
             )
             db.add(finding)
         else:
+            if finding.proof_status == ProofStatus.CONFIRMED and not data.checked:
+                del values["proof_status"], values["proof_reason"]
             for name, value in values.items():
                 setattr(finding, name, value)
         db.flush()
         db.add(SweepFinding(sweep_id=sweep.id, finding_id=finding.id))
 
 
-def _scan(manifest: Manifest, run_id: str, source: docker.Source) -> ScannerResult:
+def _scan(manifest: Manifest, run_id: str, source: docker.Source, verify: bool) -> ScannerResult:
     database = None
     if manifest.updates_database:
         docker.update_database(manifest.name, manifest.image)
@@ -75,7 +78,8 @@ def _scan(manifest: Manifest, run_id: str, source: docker.Source) -> ScannerResu
     for attempt in range(ATTEMPTS):
         try:
             name = f"{run_id}-{manifest.name}-{attempt}"
-            output = docker.run_scanner(name, manifest.image, source, database)
+            hosts = manifest.verify_hosts if verify else None
+            output = docker.run_scanner(name, manifest.image, source, database, hosts)
             return ScannerResult.model_validate_json(output)
         except docker.SandboxError as error:
             problem = error
@@ -99,6 +103,7 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
         with docker.fetched_repository(run_id, url, sweep.version) as source:
             sweep.commit_sha = source.commit
             failures, notes = [], []
+            results: dict[str, list[FindingData]] = {}
             for manifest in manifests:
                 run = ScannerRun(
                     sweep_id=sweep.id,
@@ -108,9 +113,9 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
                 )
                 db.add(run)
                 try:
-                    result = _scan(manifest, run_id, source)
+                    result = _scan(manifest, run_id, source, sweep.verify_secrets)
                     run.raw = [record.model_dump() for record in result.raw]
-                    save_findings(db, sweep, manifest.name, result.output.findings)
+                    results[manifest.name] = result.output.findings
                     run.truncated = result.output.truncated
                     run.sbom = result.output.sbom
                     if result.output.truncated:
@@ -118,6 +123,14 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
                 except docker.SandboxError as error:
                     run.status = SweepStatus.FAILED
                     failures.append(f"{manifest.label}: {error}")
+            for manifest in manifests:
+                checked = manifest.confirms
+                if checked in results and manifest.name in results:
+                    results[checked], results[manifest.name] = merge(
+                        results[checked], results[manifest.name]
+                    )
+            for name, findings in results.items():
+                save_findings(db, sweep, name, findings)
         sweep.status = (
             SweepStatus.FAILED if len(failures) == len(manifests) else SweepStatus.FINISHED
         )
@@ -140,7 +153,7 @@ def execute(db: Session, sweep_id: uuid.UUID) -> None:
         db.rollback()  # Its Asset was deleted while it ran.
 
 
-@app.task(name=TASK_NAME, soft_time_limit=1500, time_limit=1620, ignore_result=True)  # type: ignore[untyped-decorator]
+@app.task(name=TASK_NAME, soft_time_limit=3000, time_limit=3300, ignore_result=True)  # type: ignore[untyped-decorator]
 def run_sweep(sweep_id: str) -> None:
     with Session(get_engine(), expire_on_commit=False) as db:
         execute(db, uuid.UUID(sweep_id))

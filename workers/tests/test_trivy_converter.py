@@ -34,7 +34,10 @@ def test_a_vulnerability_becomes_a_finding() -> None:
     findings, raw, total = converter.convert(report(ITEM))
     found = FindingData.model_validate(findings[0])
     assert (found.severity, found.cvss, found.cve, total) == ("high", 7.2, "CVE-2021-23337", 1)
-    assert found.guidance == "Update lodash. Fixed in version 4.17.21." and raw[0]["rule"] == "CVE-2021-23337"
+    assert (
+        found.guidance == "Update lodash. Fixed in version 4.17.21."
+        and raw[0]["rule"] == "CVE-2021-23337"
+    )
 
 
 def test_unknown_severity_and_no_fix_are_said_plainly() -> None:

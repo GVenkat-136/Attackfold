@@ -1,4 +1,4 @@
-"""A tiny CONNECT proxy that reaches one host on port 443, and nothing else."""
+"""A tiny CONNECT proxy that reaches listed hosts on port 443, and nothing else."""
 
 import ipaddress
 import os
@@ -6,7 +6,7 @@ import select
 import socket
 import socketserver
 
-ALLOWED = os.environ["ALLOWED_HOST"]
+ALLOWED = frozenset(os.environ["ALLOWED_HOSTS"].split(","))
 
 
 def public_address(host: str) -> str:
@@ -27,11 +27,12 @@ class Handler(socketserver.BaseRequestHandler):
                 return
             head += data
         parts = head.split(b"\r\n", 1)[0].decode("latin-1").split()
-        if len(parts) != 3 or parts[0] != "CONNECT" or parts[1] != f"{ALLOWED}:443":
+        host, _, port = parts[1].partition(":") if len(parts) == 3 else ("", "", "")
+        if not parts or parts[0] != "CONNECT" or port != "443" or host not in ALLOWED:
             client.sendall(b"HTTP/1.1 403 Forbidden\r\n\r\n")
             return
         try:
-            upstream = socket.create_connection((public_address(ALLOWED), 443), timeout=30)
+            upstream = socket.create_connection((public_address(host), 443), timeout=30)
         except OSError:
             client.sendall(b"HTTP/1.1 502 Bad Gateway\r\n\r\n")
             return

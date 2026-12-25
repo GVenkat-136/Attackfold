@@ -12,6 +12,8 @@ class AssetUpdate(BaseModel):
     target: str = Field(min_length=1, max_length=2048)
     platform: str | None = None
     scan_types: list[ScanType] = Field(max_length=8)
+    # Ask each provider whether a found secret still works. This signs in with it.
+    verify_secrets: bool = False
 
 
 class AssetCreate(AssetUpdate):
@@ -39,6 +41,7 @@ class Proof(BaseModel):
 class AssetDetail(AssetSummary):
     platform: str | None
     scan_types: list[ScanType]
+    verify_secrets: bool
     scope_id: uuid.UUID
     scope_name: str
     hub_id: uuid.UUID

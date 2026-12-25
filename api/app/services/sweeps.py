@@ -96,7 +96,13 @@ def start_sweeps(
     _check_limits(db, user_id, access.hub, datetime.now(UTC), len(wanted))
     created = []
     for version in wanted:
-        sweep = Sweep(asset_id=asset.id, requested_by=user_id, target=asset.target, version=version)
+        sweep = Sweep(
+            asset_id=asset.id,
+            requested_by=user_id,
+            target=asset.target,
+            version=version,
+            verify_secrets=asset.verify_secrets,
+        )
         db.add(sweep)
         db.flush()
         detail = {"asset_id": str(asset.id), "target": asset.target, "version": version or ""}
@@ -269,6 +275,7 @@ def describe_sweep(db: Session, sweep: Sweep, access: ScopeAccess) -> SweepDetai
         hub_id=access.hub.id,
         can_run=access.can_manage_assets,
         scanners=states,
+        checked_secrets=sweep.verify_secrets,
         not_scanned=[ScanType(chosen) for chosen in asset.scan_types if chosen not in covered],
         has_sbom=any(run.sbom is not None for run in runs),
         findings=_findings(db, query),

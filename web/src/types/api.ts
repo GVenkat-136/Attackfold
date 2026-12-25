@@ -5,6 +5,7 @@ export interface AssetCreate {
   target: string;
   platform: string | null;
   scan_types: ScanType[];
+  verify_secrets: boolean;
   kind: AssetKind;
 }
 
@@ -16,6 +17,7 @@ export interface AssetDetail {
   verification_status: VerificationStatus | null;
   platform: string | null;
   scan_types: ScanType[];
+  verify_secrets: boolean;
   scope_id: string;
   scope_name: string;
   hub_id: string;
@@ -38,6 +40,7 @@ export interface AssetUpdate {
   target: string;
   platform: string | null;
   scan_types: ScanType[];
+  verify_secrets: boolean;
 }
 
 export interface Comparison {
@@ -177,6 +180,7 @@ export interface SweepDetail {
   hub_id: string;
   can_run: boolean;
   scanners: ScannerState[];
+  checked_secrets: boolean;
   not_scanned: ScanType[];
   has_sbom: boolean;
   findings: FindingSummary[];

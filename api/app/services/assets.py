@@ -115,6 +115,7 @@ def describe(asset: Asset, access: ScopeAccess) -> AssetDetail:
         **summarise(asset).model_dump(),
         platform=asset.platform,
         scan_types=[ScanType(item) for item in asset.scan_types],
+        verify_secrets=asset.verify_secrets,
         scope_id=access.scope.id,
         scope_name=access.scope.name,
         hub_id=access.hub.id,
@@ -156,6 +157,11 @@ def _save(db: Session) -> None:
         raise NameTaken from error
 
 
+def _verify_secrets(body: AssetUpdate, scan_types: list[str]) -> bool:
+    """Only an Asset that is scanned for secrets can ask for live checks."""
+    return body.verify_secrets and ScanType.SECRETS.value in scan_types
+
+
 def create_asset(db: Session, user_id: uuid.UUID, access: ScopeAccess, body: AssetCreate) -> Asset:
     target, platform = clean_target(body.kind, body.target, body.platform)
     scan_types = clean_scan_types(body.kind, body.scan_types)
@@ -167,11 +173,16 @@ def create_asset(db: Session, user_id: uuid.UUID, access: ScopeAccess, body: Ass
         target=target,
         platform=platform,
         scan_types=scan_types,
+        verify_secrets=_verify_secrets(body, scan_types),
         verification_token=secrets.token_urlsafe(32),
     )
     db.add(asset)
     _save(db)
-    detail = {"scope_id": str(access.scope.id), "target": target}
+    detail = {
+        "scope_id": str(access.scope.id),
+        "target": target,
+        "verify_secrets": str(asset.verify_secrets),
+    }
     record(db, user_id, "asset.created", "asset", asset.id, detail)
     db.commit()
     return asset
@@ -189,9 +200,15 @@ def update_asset(db: Session, user_id: uuid.UUID, asset: Asset, body: AssetUpdat
         asset.verified_at = None
         asset.verified_target = None
     asset.scan_types = clean_scan_types(asset.kind, body.scan_types)
+    asset.verify_secrets = _verify_secrets(body, asset.scan_types)
     asset.name, asset.target, asset.platform = body.name, target, platform
     _save(db)
-    detail = {"scope_id": str(asset.scope_id), "old_target": old_target, "target": target}
+    detail = {
+        "scope_id": str(asset.scope_id),
+        "old_target": old_target,
+        "target": target,
+        "verify_secrets": str(asset.verify_secrets),
+    }
     record(db, user_id, "asset.updated", "asset", asset.id, detail)
     db.commit()
 

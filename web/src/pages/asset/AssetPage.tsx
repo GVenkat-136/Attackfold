@@ -33,8 +33,8 @@ export function AssetPage() {
   const detail = asset.result.data;
   const platform = PLATFORM_OPTIONS[detail.kind]?.find((o) => o.value === detail.platform)?.label;
 
-  async function save({ name, target, platform, scan_types }: AssetCreate) {
-    const body = { name, target, platform, scan_types };
+  async function save({ name, target, platform, scan_types, verify_secrets }: AssetCreate) {
+    const body = { name, target, platform, scan_types, verify_secrets };
     const result = await request(`/api/v1/assets/${assetId}`, "PATCH", body);
     if (!result.ok) return result.message;
     await asset.reload();
@@ -70,6 +70,7 @@ export function AssetPage() {
             <Text wordBreak="break-all">{detail.target}</Text>
             <Text color="secondary">
               Scan types: {detail.scan_types.map((type) => SCAN_NAMES[type]).join(", ")}.
+              {detail.verify_secrets && " Live secret checks are on."}
             </Text>
           </>
         }

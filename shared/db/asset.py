@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from shared.db.base import Base
@@ -66,6 +66,8 @@ class Asset(Base):
     # "ios" or "android" for mobile apps, the cloud provider for cloud accounts.
     platform: Mapped[str | None] = mapped_column(String(16))
     scan_types: Mapped[list[str]] = mapped_column(JSON)
+    # Ask providers whether found secrets work. Off unless someone turns it on.
+    verify_secrets: Mapped[bool] = mapped_column(default=False, server_default=false())
 
     verification_token: Mapped[str] = mapped_column(String(64))
     verification_status: Mapped[VerificationStatus] = mapped_column(

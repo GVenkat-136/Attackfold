@@ -17,7 +17,7 @@ SCAN_SECONDS = 300
 MAX_OUTPUT = 20 * 1024 * 1024
 # Put on everything we create, so what a dead worker left behind can be found.
 LABEL = "attackfold.created"
-LEFT_OVER_SECONDS = 30 * 60
+LEFT_OVER_SECONDS = 60 * 60
 
 FETCH_PROBLEMS = {
     4: "We could not fetch the repository. Check that the address is right and it is public.",
@@ -111,8 +111,8 @@ def _run(name: str, timeout: int, *args: str) -> tuple[int, bytes]:
 
 
 @contextmanager
-def _only_route_to(run_id: str, host: str) -> Iterator[str]:
-    """A network whose only way out is a proxy that reaches one host."""
+def _only_route_to(run_id: str, hosts: list[str]) -> Iterator[str]:
+    """A network whose only way out is a proxy that reaches the listed hosts."""
     network, proxy = f"af-net-{run_id}", f"af-proxy-{run_id}"
     try:
         # "internal" means no route out, and "isolated" no address on this machine either.
@@ -122,7 +122,7 @@ def _only_route_to(run_id: str, host: str) -> Iterator[str]:
         )  # fmt: skip
         _must(
             "run", "--detach", "--name", proxy, *_label(), *LIMITS,
-            "--env", f"ALLOWED_HOST={host}",
+            "--env", f"ALLOWED_HOSTS={','.join(hosts)}",
             FETCH_IMAGE, "timeout", str(FETCH_SECONDS + 60), "python", "-I", "/app/proxy.py",
         )  # fmt: skip
         _must("network", "connect", "--alias", "proxy", network, proxy)
@@ -150,7 +150,7 @@ def fetched_repository(run_id: str, url: str, version: str | None = None) -> Ite
     try:
         _must("volume", "create", *_label(), volume)
         mounts = ["--mount", f"type=volume,source={volume},target=/src"]
-        with _only_route_to(run_id, urlsplit(url).netloc) as network:
+        with _only_route_to(run_id, [urlsplit(url).netloc]) as network:
             output = _fetch(run_id, network, mounts, "clone", url, version or "")
         yield Source(volume, json.loads(output)["commit"])
     finally:
@@ -159,7 +159,7 @@ def fetched_repository(run_id: str, url: str, version: str | None = None) -> Ite
 
 def repository_versions(run_id: str, url: str) -> bytes:
     """The branch and tag names, as JSON. Nothing is downloaded."""
-    with _only_route_to(run_id, urlsplit(url).netloc) as network:
+    with _only_route_to(run_id, [urlsplit(url).netloc]) as network:
         return _fetch(run_id, network, [], "versions", url)
 
 
@@ -186,17 +186,33 @@ def update_database(scanner: str, image: str) -> None:
     raise SandboxError("We could not download the vulnerability database.")
 
 
-def run_scanner(run_id: str, image: str, source: Source, database: str | None = None) -> bytes:
-    """Runs one scanner with no network at all and the code mounted read only."""
+def run_scanner(
+    run_id: str,
+    image: str,
+    source: Source,
+    database: str | None = None,
+    verify_hosts: list[str] | None = None,
+) -> bytes:
+    """Runs one scanner with the code mounted read only.
+
+    It has no network, unless it may ask named providers whether a secret works.
+    """
     mounts = ["--mount", f"type=volume,source={source.volume},target=/src,readonly"]
     if database:
         mounts += ["--mount", f"type=volume,source=attackfold-db-{database},target=/db,readonly"]
-    code, output = _run(
-        f"af-scan-{run_id}", SCAN_SECONDS,
-        "--network", "none",
-        *mounts,
-        image,
-    )  # fmt: skip
+    with _scanner_network(run_id, verify_hosts) as (network, arguments):
+        code, output = _run(f"af-scan-{run_id}", SCAN_SECONDS, *network, *mounts, image, *arguments)
     if code != 0:
         raise SandboxError("The scanner failed.")
     return output
+
+
+@contextmanager
+def _scanner_network(run_id: str, hosts: list[str] | None) -> Iterator[tuple[list[str], list[str]]]:
+    """The network options for a scanner, and what to tell it."""
+    if not hosts:
+        yield ["--network", "none"], []
+        return
+    with _only_route_to(run_id, hosts) as network:
+        proxy = "http://proxy:8080"
+        yield ["--network", network, "--env", f"HTTPS_PROXY={proxy}"], ["verify"]

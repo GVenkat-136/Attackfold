@@ -42,6 +42,8 @@ class FindingData(BaseModel):
     guidance: str = Field(max_length=1000)
     proof_status: ProofStatus
     proof_reason: str = Field(max_length=300)
+    # Whether something was actually tried. An untried result never undoes a confirmed one.
+    checked: bool = False
     fingerprint: str = Field(min_length=64, max_length=64)
 
 

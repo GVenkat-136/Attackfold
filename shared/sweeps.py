@@ -17,7 +17,7 @@ _BAD_VERSION = re.compile(r"^[-/.]|\.\.|@\{|//|[\x00-\x20\x7f~^:?*\[\\]|[/.]$|\.
 # Only public hosts we know. A connected account is needed before this can widen.
 REPOSITORY_HOSTS = ("github.com", "gitlab.com", "bitbucket.org")
 # A Sweep that has not ended by now never will.
-SWEEP_LIFETIME = timedelta(minutes=30)
+SWEEP_LIFETIME = timedelta(minutes=60)
 _PATH = re.compile(r"(/[A-Za-z0-9_][A-Za-z0-9_.-]*){2,6}")
 
 
