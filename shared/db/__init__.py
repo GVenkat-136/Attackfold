@@ -1,4 +1,5 @@
 from shared.db.asset import (
+    CATEGORY_OF_KIND,
     Asset,
     AssetKind,
     Category,
@@ -22,6 +23,7 @@ from shared.db.user import Identity, User
 from shared.db.versions import VersionList
 
 __all__ = [
+    "CATEGORY_OF_KIND",
     "Asset",
     "AssetKind",
     "AuditLog",

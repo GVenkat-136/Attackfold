@@ -5,7 +5,8 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState, type FormEvent } from "react";
 
-import type { AssetCreate, AssetKind, Environment, Exposure, ScanType } from "../../types/api";
+import { useResource } from "../api/useResource";
+import type { AssetCreate, AssetKind, CategoryInfo, Environment, Exposure, ScanType } from "../../types/api";
 import {
   ENVIRONMENT_NAMES,
   EXPOSURE_NAMES,
@@ -15,6 +16,7 @@ import {
   SCAN_NAMES,
   TARGET_LABELS,
 } from "./assetOptions";
+import { availableScans } from "./capabilities";
 import { RepositoryPicker } from "./RepositoryPicker";
 
 type Props = {
@@ -43,6 +45,11 @@ export function AssetForm({ initial, action, onSave, onCancel, scopeId }: Props)
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const platforms = PLATFORM_OPTIONS[asset.kind];
+  const categories = useResource<CategoryInfo[]>("/api/v1/asset-categories");
+  // Unknown until loaded, and nothing is claimed either way until then.
+  const available = categories.result?.ok
+    ? availableScans(categories.result.data, asset.kind)
+    : null;
   const set = (changes: Partial<AssetCreate>) => setAsset((current) => ({ ...current, ...changes }));
 
   async function save(event: FormEvent) {
@@ -121,7 +128,12 @@ export function AssetForm({ initial, action, onSave, onCancel, scopeId }: Props)
         onChange={(values) => set({ scan_types: values as ScanType[] })}
       >
         {KIND_SCANS[asset.kind].map((type) => (
-          <CheckboxListItem key={type} value={type} label={SCAN_NAMES[type]} />
+          <CheckboxListItem
+            key={type}
+            value={type}
+            label={SCAN_NAMES[type]}
+            description={available && !available.includes(type) ? "Not available yet" : undefined}
+          />
         ))}
       </CheckboxList>
       {asset.scan_types.includes("secrets") && (

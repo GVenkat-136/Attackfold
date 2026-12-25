@@ -20,6 +20,7 @@ from app.schemas.assets import (
     VerificationRequest,
 )
 from app.schemas.auth import MeResponse
+from app.schemas.categories import CategoryInfo
 from app.schemas.common import NameRequest
 from app.schemas.findings import AssetOption, FindingEventView, FindingRef, StatusChange
 from app.schemas.github import (
@@ -54,6 +55,7 @@ from app.schemas.sweeps import (
 MODELS: list[type[BaseModel]] = [
     MeResponse,
     NameRequest,
+    CategoryInfo,
     HubDetail,
     PersonSummary,
     ScopeSummary,

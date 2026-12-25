@@ -92,6 +92,13 @@ export function AssetPage() {
       {isEditing && (
         <AssetForm initial={detail} action="Save Asset" onSave={save} onCancel={() => setEditing(false)} />
       )}
+      {detail.kind !== "repository" && !isEditing && (
+        <Banner
+          status="info"
+          title="Scanning is not available yet for this Asset"
+          description="Nothing has been scanned. An empty result does not mean it is safe."
+        />
+      )}
       {detail.proof && !isEditing && (
         <ProofPanel assetId={detail.id} proof={detail.proof} canManage={detail.can_manage} onChange={asset.reload} />
       )}

@@ -13,6 +13,15 @@ export interface ActivityEntry {
   link: string | null;
 }
 
+export type Approach = "source" | "live";
+
+export interface AssessmentInfo {
+  name: string;
+  approach: Approach;
+  scan_type: ScanType | null;
+  available: boolean;
+}
+
 export interface AssetCreate {
   name: string;
   target: string;
@@ -67,6 +76,14 @@ export interface AssetUpdate {
   verify_secrets: boolean;
   environment: Environment | null;
   exposure: Exposure | null;
+}
+
+export type Category = "web_application" | "api" | "mobile_application" | "infrastructure" | "ai_application" | "code_project";
+
+export interface CategoryInfo {
+  category: Category;
+  kind: AssetKind;
+  assessments: AssessmentInfo[];
 }
 
 export interface Choice {
